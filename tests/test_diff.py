@@ -1,6 +1,10 @@
 import hashlib
+import subprocess
 
 import pytest
+
+from terracognita.plugin import Plugin
+from terracognita.world import World
 
 BASE = '''\
 import os
@@ -158,3 +162,26 @@ def test_symbols_are_named_in_the_language_of_the_code(repo):
     assert terms == {"app": "package", "m": "module", "LIMIT": "constant", "name": "variable",
                      "f": "function", "C": "class", "x": "attribute", "g": "method",
                      "p": "property"}
+
+
+def test_windows_line_endings_are_not_a_change(tmp_path):
+    def git(*args):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@t",
+                        "-c", "core.autocrlf=true", *args], check=True, capture_output=True)
+
+    files = {"m.py": 'X = """a\nb"""\n\n\ndef f():\n    # note\n    return 1\n',
+             "tests/test_m.py": "def test_f():\n    pass\n"}
+    (tmp_path / "tests").mkdir()
+    for name, text in files.items():
+        (tmp_path / name).write_bytes(text.encode())
+    git("init", "-q")
+    git("add", ".")
+    git("commit", "-qm", "first")
+    for name, text in files.items():
+        (tmp_path / name).write_bytes(text.replace("\n", "\r\n").encode())
+
+    with Plugin() as plugin:
+        world = World(1, tmp_path, plugin)
+        assert [s["reasons"] for s in world.diff["symbols"].values() if s["reasons"]] == []
+        assert world.diff["files"] == []
+        world.close()

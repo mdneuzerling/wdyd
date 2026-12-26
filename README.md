@@ -1,0 +1,51 @@
+# Terra Cognita
+
+See a codebase, and changes to it, as a globe. It is for understanding code and judging
+changes to it, especially changes made by coding agents. It only displays: it never edits
+the repository or runs its code, and it works offline.
+
+## Install
+
+Needs Python 3.11 or later and Git. It is developed on macOS; Windows has not been tested yet. From a clone of this repository:
+
+```
+pip3 install -e .
+```
+
+## Use
+
+```
+terracognita .         # ensure a server is running, open a tab, exit
+terracognita serve .   # run the server in the foreground, for debugging
+terracognita status    # list the running servers
+terracognita stop      # stop all running servers
+```
+
+`.` is the directory to look at; any path will do. If a directory is itself called
+`serve`, `status` or `stop`, write it as `./serve`.
+
+Each directory has its own background server, listening on 127.0.0.1 only. Reload the
+page to see the latest changes to the code. Stop the servers after upgrading Terra Cognita,
+so that the next one runs the new version.
+
+### Options
+
+By default, the last commit (`HEAD`) is compared with the working tree.
+
+| Option       | Applies to             | Meaning                              |
+|--------------|------------------------|--------------------------------------|
+| `--from REV` | `terracognita`, `serve` | Compare from this Git revision       |
+| `--to REV`   | `terracognita`, `serve` | Compare to this Git revision         |
+| `--port N`   | `terracognita`, `serve` | Port to listen on (default: any free) |
+| `--no-open`  | `terracognita`          | Do not open a browser tab            |
+
+For example, `terracognita . --from main` shows what differs from `main`, and
+`terracognita . --from HEAD~3 --to HEAD` shows the last three commits.
+
+Running `terracognita` again with different options restarts that directory's server.
+
+`serve` does not open a tab: visit the address it prints, and press Ctrl-C to stop it. It
+will not start while another server is running for the same directory.
+
+Background servers keep their records and logs in `~/.local/state/terracognita/`
+(or under `$XDG_STATE_HOME`).

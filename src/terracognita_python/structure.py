@@ -43,12 +43,12 @@ def structure(root, paths):
             test = roles[path] == "test"
             module_id = module_symbol_id(path, containers)
             found, imports, problem = analyse_file(
-                path, (Path(root) / path).read_bytes(), module_id, test)
+                path, read_source(root, path), module_id, test)
             module, *rest = found
             if module_id in by_id:  # a package: __init__.py is the directory's own code
                 by_id[module_id].update(
                     {key: module[key] for key in ("file", "spans", "hashes", "security")})
-                if not has_code((Path(root) / path).read_bytes()):
+                if not has_code(read_source(root, path)):
                     by_id[module_id]["spans"] = []
             else:
                 symbols.append({**module, "parent": parent_dir(path, containers)})
@@ -60,6 +60,10 @@ def structure(root, paths):
 
 
 # --- Files and directories ---------------------------------------------------------------
+
+def read_source(root, path):
+    # Windows line endings are not a change to the code, so they must not alter the hashes.
+    return (Path(root) / path).read_bytes().replace(b"\r\n", b"\n")
 
 def role(path):
     p = PurePosixPath(path)

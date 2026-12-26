@@ -18,7 +18,12 @@ class Snapshot:
     others: dict = field(default_factory=dict)  # symlinks and submodules: path -> identity
 
     def read(self, path):
-        return (self.root / path).read_bytes()
+        """The contents, with Unix line endings in text.
+
+        Git may check files out with Windows line endings, which is not a change.
+        """
+        data = (self.root / path).read_bytes()
+        return data if b"\0" in data else data.replace(b"\r\n", b"\n")
 
 
 def git(repo, *args, stdin=None):
