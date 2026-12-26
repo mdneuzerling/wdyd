@@ -11,6 +11,8 @@ dependencies = [
     # core
     "h3>=4.5,<5",
     "fastjsonschema>=2.20",
+    "numpy",
+    "pygments",
     # Python plugin
     "tree-sitter>=0.25",
     "tree-sitter-python>=0.25",

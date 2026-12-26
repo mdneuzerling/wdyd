@@ -1,5 +1,6 @@
 // Loads the world, and draws the panel beside the globe.
 import { createMap } from "./map.js";
+import { createWindows } from "./windows.js";
 
 const panel = document.querySelector("#panel");
 const dark = matchMedia("(prefers-color-scheme: dark)");
@@ -13,6 +14,7 @@ const applyTheme = () => {
 applyTheme();
 
 let world, map;
+const windows = createWindows(document.body);
 let selected = null;
 let lines = null; // between symbols, once traced
 let moduleLines = []; // between modules, always shown
@@ -139,6 +141,12 @@ function inside(id, ancestor) {
   return id === ancestor;
 }
 
+// Opens a window on a definition ("id") or a whole file ("file") and what has changed in it.
+function openSource(kind, value, name) {
+  windows.open(`${kind}:${value}`, name,
+    () => get(`/api/source?world=${world.id}&${kind}=${encodeURIComponent(value)}`));
+}
+
 // --- Panel -------------------------------------------------------------------------------
 
 function element(tag, className, ...children) {
@@ -154,8 +162,9 @@ function badge(state, unreadable) {
 }
 
 // A clickable line in a list: badge, name, what kind of thing it is, and the reasons.
-function entry(state, name, kind, reasons, onClick, unreadable) {
-  const node = element("div", "entry", badge(state, unreadable), element("span", "name", name),
+// `opens` marks an entry that opens a code window: its name is underlined, like a link.
+function entry(state, name, kind, reasons, onClick, unreadable, opens) {
+  const node = element("div", opens ? "entry opens" : "entry", badge(state, unreadable), element("span", "name", name),
     element("span", "kind", kind),
     ...reasons.map((reason) => element("span", "reason", reason)));
   if (onClick) node.addEventListener("click", onClick);
@@ -200,15 +209,17 @@ function overview(symbols) {
       .map(([id, s]) => symbolEntry(id, s.reasons))),
     ...section("Removed", [...world.removed]
       .sort((a, b) => (b.state === "red") - (a.state === "red"))
-      .map((s) => entry(s.state, s.id.split("/").pop(), s.term, s.reasons, null))),
+      .map((s) => entry(s.state, s.id.split("/").pop(), s.term, s.reasons,
+        () => openSource("id", s.id, s.name), false, true))),
     ...section("Not on the globe", world.files.map((file) => entry(
       file.state,
       file.path,
       file.role,
       [[file.status, file.added === null ? "binary" : `+${file.added} −${file.deleted} lines`]
         .join(" · "), ...file.reasons],
-      null,
-      file.problem))),
+      () => openSource("file", file.path, file.path),
+      file.problem,
+      true))),
   ];
 }
 
@@ -227,12 +238,14 @@ function details(id) {
   const relation = (end, edge) => symbolEntry(edge[end],
     [`${edge.kind} · ${edge.confidence} confidence · line ${edge.line}`]);
   const span = symbol.spans[0] ? `:${symbol.spans[0][0]}` : "";
+  const where = element("span", "link", `${symbol.file}${span}`);
+  where.addEventListener("click", () => openSource("id", id, symbol.name));
   return [
     element("h2", "", "Selected", close),
     element("p", "crumbs", ...crumbs),
     entry(symbol.state, symbol.name, symbol.term, symbol.reasons, () => map.flyTo(symbol),
       symbol.unreadable),
-    element("p", "muted", symbol.file ? `${symbol.file}${span}` : "folder"),
+    element("p", "muted", symbol.file ? where : "folder"),
     ...(lines === null ? [] : [
       ...section("Refers to", own.filter((e) => partOf(e.source, id))
         .map((e) => relation("target", e))),

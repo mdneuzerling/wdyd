@@ -34,10 +34,9 @@ class Application:
         self.world = world
         return world.payload()
 
-    def references(self, world_id):
-        if not self.world or self.world.id != world_id:
-            return None
-        return self.world.references()
+    def current(self, world_id):
+        """The world a page is showing, or None if it has since been replaced."""
+        return self.world if self.world and self.world.id == world_id else None
 
     def close(self):
         if self.world:
@@ -67,12 +66,21 @@ class Handler(SimpleHTTPRequestHandler):
             with self.application.lock:
                 if url.path == "/api/world":
                     return self.send_json(self.application.analyse())
-                if url.path == "/api/references":
-                    reply = self.application.references(int(query["world"]))
-                    if reply is None:
+                if url.path in ("/api/references", "/api/source"):
+                    world = self.application.current(int(query["world"]))
+                    if world is None:
                         return self.send_json({"error": "The page is out of date. Reload it."},
                                               HTTPStatus.CONFLICT)
-                    return self.send_json(reply)
+                    if url.path == "/api/references":
+                        return self.send_json(world.references())
+                    # Only IDs and files that this analysis listed are accepted. A path is
+                    # looked up in that list and never read from disk here.
+                    reply = (world.file(query["file"]) if "file" in query
+                             else world.source(query.get("id")))
+                    if reply:
+                        return self.send_json(reply)
+                    return self.send_json({"error": "There is no such definition or file."},
+                                          HTTPStatus.NOT_FOUND)
             self.send_error(HTTPStatus.NOT_FOUND)
         except Exception as error:
             traceback.print_exc()

@@ -7,11 +7,11 @@ const FONT = ["system-ui", "sans-serif"];
 const ITALIC = ["any-italic", "system-ui", "sans-serif"];
 const STATES = ["grey", "orange", "red", "blue", "purple"];
 // Zoom at which each kind of place gets its name.
-const TIERS = { continent: 0, country: 2.7, "city-state": 2.7, city: 4.2 };
+const TIERS = { continent: 0, country: 1.8, "city-state": 1.8, city: 3 };
 const DETAIL_ZOOM = 4.5;
 const MODULE_NAME_MAX_ZOOM = 5.2; // beyond this you are inside a module, among its objects
 const CONFIDENCE = { high: [1, 0], medium: [4, 2], low: [1, 2] };
-const BORDERS = { coast: 1, country: 1.3, city: 0.8 };
+const BORDERS = { coast: 1, object: 2.6, member: 1 };
 const EMPTY = { type: "FeatureCollection", features: [] };
 
 export function createMap(container, theme, onPick, selectable) {
@@ -79,13 +79,14 @@ export function createMap(container, theme, onPick, selectable) {
       });
       map.getSource("names").setData(points(symbols, (id, s) => ({
         at: s.label,
-        properties: { name: s.name, term: s.state === "orange" ? `${s.term} · changed` : s.term,
-                      counts: counts(s), place: s.place, rank: -s.size },
+        properties: {
+          name: s.name,
+          // What has happened is written out, so that colour is never the only sign.
+          term: { red: `${s.term} · urgent`, orange: `${s.term} · changed` }[s.state] ?? s.term,
+          place: s.place,
+          rank: (s.state === "red" ? -1e6 : 0) - s.size, // urgent places are named first
+        },
       })));
-      // Urgent places get a shape as well as a colour. Changed ones say so under their name.
-      map.getSource("marks").setData(points(symbols, (id, s) => s.state === "red" && {
-        at: s.at, properties: { hollow: s.hollow },
-      }));
     },
     // Each line runs from the code that refers to the code referred to. Focused lines,
     // those of a selected place, also get arrows and the names of the places they reach.
@@ -113,20 +114,13 @@ export function createMap(container, theme, onPick, selectable) {
   };
 }
 
-function counts(symbol) {
-  const { red, orange } = symbol.inside;
-  const found = [red && `▲${red}`, orange && `●${orange}`].filter(Boolean).join(" ");
-  return found && `\n${found}`;
-}
-
 // The name, then quietly underneath it what kind of thing it names.
 function named(theme) {
   return ["format",
     ["get", "name"], {},
     "\n", {},
     ["get", "term"], { "text-font": ["literal", ITALIC], "text-color": theme.labelMuted,
-                       "font-scale": 0.85 },
-    ["coalesce", ["get", "counts"], ""], {}];
+                       "font-scale": 0.85 }];
 }
 
 function points(symbols, describe) {
@@ -184,7 +178,7 @@ function style(theme) {
   return {
     version: 8,
     projection: { type: "globe" },
-    sources: { cells: source, borders: source, outlines: source, lines: source, marks: source, names: source,
+    sources: { cells: source, borders: source, outlines: source, lines: source, names: source,
                ends: source },
     layers: [
       { id: "ocean", type: "background", paint: { "background-color": theme.ocean } },
@@ -193,11 +187,13 @@ function style(theme) {
       { id: "unreadable", type: "fill", source: "cells", filter: ["==", ["get", "unreadable"], true],
         paint: { "fill-pattern": "hatch" } },
       { id: "selected", type: "fill", source: "cells", filter: ["==", ["get", "selected"], true],
-        paint: { "fill-color": theme.selected, "fill-opacity": 0.18,
+        // Fainter over a changed place, so that its own colour still reads.
+        paint: { "fill-color": theme.selected,
+                 "fill-opacity": ["case", ["==", ["get", "state"], "grey"], 0.4, 0.15],
                  "fill-antialias": false } },
-      ...["city", "country", "coast"].map((level) => ({
+      ...["member", "object", "coast"].map((level) => ({
         id: `border-${level}`, type: "line", source: "borders",
-        minzoom: level === "city" ? 2.2 : 0,
+        minzoom: level === "coast" ? 0 : 2.2,
         filter: ["==", ["get", "level"], level],
         paint: {
           "line-color": theme[level === "coast" ? "coast" : `${level}Border`],
@@ -216,7 +212,10 @@ function style(theme) {
                  "line-opacity": ["step", ["zoom"],
                    ["case", ["get", "focused"], 1, ["get", "module"], 0.55, ["get", "detail"], 0, 0.3],
                    DETAIL_ZOOM,
-                   ["case", ["get", "focused"], 1, ["get", "module"], 0.55, 0.3]],
+                   ["case", ["get", "focused"], 1, ["get", "module"], 0.55, 0.3],
+                   // Module lines go when the badges they join do.
+                   MODULE_NAME_MAX_ZOOM,
+                   ["case", ["get", "focused"], 1, ["get", "module"], 0, 0.3]],
                  "line-dasharray": dashes },
       })),
       { id: "arrows", type: "symbol", source: "lines", filter: ["==", ["get", "focused"], true],
@@ -227,18 +226,6 @@ function style(theme) {
         },
         paint: { "text-color": theme.line, "text-halo-color": theme.labelHalo,
                  "text-halo-width": 1 } },
-      { id: "urgent", type: "symbol", source: "marks",
-        layout: {
-          "text-field": "▲", "text-font": FONT,
-          "text-size": ["interpolate", ["linear"], ["zoom"], 2, 7, 6, 20],
-          "text-allow-overlap": true, "text-ignore-placement": true,
-        },
-        // Over red land the mark contrasts with it. Over other land it takes the red.
-        paint: {
-          "text-color": ["case", ["get", "hollow"], theme.red, theme.mark],
-          "text-halo-color": theme.labelHalo,
-          "text-halo-width": ["case", ["get", "hollow"], 2, 0],
-        } },
       // Later layers are placed first, so bigger kinds of place win a collision.
       ...Object.entries(TIERS).reverse().map(([place, minzoom]) => ({
         id: `name-${place}`, type: "symbol", source: "names", minzoom,
@@ -246,10 +233,21 @@ function style(theme) {
         filter: ["==", ["get", "place"], place],
         layout: {
           "text-field": named(theme), "text-font": FONT,
-          "text-size": place === "continent" ? 15 : 12,
-          "symbol-sort-key": ["get", "rank"], "text-offset": [0, 1], "text-anchor": "top",
-          ...(place === "continent" && { "icon-image": "oval", "icon-text-fit": "both",
-                                         "icon-text-fit-padding": [2, 6, 2, 6] }),
+          // Object names grow as you come closer, so that more of them fit from further out.
+          "text-size": place === "continent" ? 15
+            : ["interpolate", ["linear"], ["zoom"], 2, 10, 5, 13],
+          "symbol-sort-key": ["get", "rank"],
+          // Beside its point, on whichever side there is room.
+          ...(place !== "continent" && {
+            "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 0.8,
+            "text-justify": "auto", "text-padding": 0,
+          }),
+          // A module's badge sits on the point its lines join, and is never left out.
+          ...(place === "continent" && {
+            "text-offset": [0, 0], "text-anchor": "center",
+            "text-allow-overlap": true, "icon-allow-overlap": true,
+            "icon-image": "oval", "icon-text-fit": "both", "icon-text-fit-padding": [2, 6, 2, 6],
+          }),
         },
         paint: text,
       })),

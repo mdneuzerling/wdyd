@@ -7,8 +7,10 @@ def trace(world):
     """Return every line to draw, and the states that references change."""
     symbols = world.diff["symbols"]
     referrers = referrers_of_removed(world)
-    found = world.ask(world.new, sorted(symbols.keys() & new_ids(world)
-                                        | referrers.keys() & new_ids(world)))
+    found = world.found  # from the code on the globe
+    if others := sorted(referrers.keys() & new_ids(world) - symbols.keys()):  # tests
+        more = world.ask(world.new, others)
+        found = {key: found[key] + more[key] for key in ("edges", "unresolved")}
     mark_still_referenced(world, referrers, found)
     changed = {id for id, s in symbols.items()
                if s["state"] != diff.GREY and not s["unreadable"] and world.baseline}
@@ -22,7 +24,7 @@ def trace(world):
              for edge in found["edges"]]
     return {
         "lines": world.lines(lines),
-        "modules": world.lines(between_modules(world, found["edges"])),
+        "modules": world.lines(between_modules(world, found["edges"]), to="label"),
         "symbols": {id: {key: s[key] for key in ("state", "reasons", "inside")}
                     for id, s in symbols.items()},
         "removed": world.diff["removed"],

@@ -33,7 +33,7 @@ def draw(layout, symbols):
                 corners[vertex] = corner(vertex, edge)
         for a, b in zip(ring, ring[1:] + ring[:1]):
             edges.setdefault((min(a, b), max(a, b)), []).append(id)
-        outline = [corners[v] for v in ring]
+        outline = [beside(corners[v], corners[ring[0]]) for v in ring]
         cells.append(feature("Polygon", [outline + outline[:1]], id=id))
         for ancestor in chain(id):
             territory[ancestor].append(cell)
@@ -44,10 +44,10 @@ def draw(layout, symbols):
         around = [set(chain(id)) for id in owners]
         border = around[0] ^ around[1] if len(around) == 2 else around[0]  # or a coast
         for id in hollow & border:
-            outlines.setdefault(id, []).append([corners[a], corners[b]])
+            outlines.setdefault(id, []).append([corners[a], beside(corners[b], corners[a])])
         level = border_level(owners, chain, symbols)
         if level:
-            lines.setdefault(level, []).append([corners[a], corners[b]])
+            lines.setdefault(level, []).append([corners[a], beside(corners[b], corners[a])])
     borders = [feature("MultiLineString", segments, level=level)
                for level, segments in sorted(lines.items())]
 
@@ -57,7 +57,6 @@ def draw(layout, symbols):
             continue
         inside = territory[id]
         places[id] = {"place": place(symbol, symbols), "size": len(inside),
-                      "hollow": id in hollow,
                       "at": point(layout.capital[id]), "label": point(middle(inside))}
     outlines = [feature("MultiLineString", segments, id=id)
                 for id, segments in sorted(outlines.items())]
@@ -84,8 +83,8 @@ def border_level(owners, chain, symbols):
     depth = 0
     while depth < min(len(a), len(b)) and a[depth] == b[depth]:
         depth += 1
-    parted = [symbols[c[depth]]["kind"] for c in (a, b) if len(c) > depth]
-    return "country" if "type" in parted else "city"
+    inside_a_type = any(symbols[id]["kind"] == "type" for id in a[:depth])
+    return "member" if inside_a_type else "object"
 
 
 def corner(vertex, edge):
@@ -96,6 +95,12 @@ def corner(vertex, edge):
     reach = ((n >> 16) & 0xFFFF) / 0xFFFF * WOBBLE * edge
     return [round(longitude + reach * math.cos(angle) / math.cos(math.radians(latitude)), 5),
             round(latitude + reach * math.sin(angle), 5)]
+
+
+def beside(corner, other):
+    """A corner with its longitude on the same side of the date line as `other`."""
+    longitude, latitude = corner
+    return [longitude + 360 * round((other[0] - longitude) / 360), latitude]
 
 
 def middle(cells):
