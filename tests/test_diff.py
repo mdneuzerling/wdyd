@@ -148,3 +148,13 @@ def test_repository_is_not_written_to(repo):
     before = fingerprint()
     repo.compare()
     assert fingerprint() == before
+
+
+def test_symbols_are_named_in_the_language_of_the_code(repo):
+    repo.write({"app/__init__.py": "", "app/m.py": (
+        "LIMIT = 1\nname = 2\n\n\ndef f():\n    pass\n\n\nclass C:\n    x = 1\n\n"
+        "    def g(self):\n        pass\n\n    @property\n    def p(self):\n        return 1\n")})
+    terms = {s["name"]: s["term"] for s in repo.compare()["symbols"].values()}
+    assert terms == {"app": "package", "m": "module", "LIMIT": "constant", "name": "variable",
+                     "f": "function", "C": "class", "x": "attribute", "g": "method",
+                     "p": "property"}

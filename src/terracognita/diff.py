@@ -49,7 +49,7 @@ def compare(old, new, old_snapshot, new_snapshot):
                 reasons.append(f"New dependency: {name}")
         symbols[id] = {**symbol, "state": state, "reasons": reasons, "unreadable": unreadable}
 
-    removed = [{**s, "state": GREY, "reasons": ["Removed"]}
+    removed = [{**s, "state": GREY, "reasons": [f"Removed {s['term']}"]}
                for id, s in before.items() if id not in after and not s["test"]]
     count_descendants(symbols)
     return {"symbols": symbols, "removed": removed,
@@ -65,7 +65,7 @@ def judge(old, new):
         signature = old["hashes"]["signature"] != new["hashes"]["signature"]
         body = old["hashes"]["body"] != new["hashes"]["body"]
         if old["kind"] != new["kind"]:
-            return RED, [f"Changed from a {old['kind']} to a {new['kind']}"]
+            return RED, [f"Changed from {old['term']} to {new['term']}"]
         if not signature and not body:
             negligible = old["hashes"]["text"] != new["hashes"]["text"]
             return GREY, ["Only comments or formatting changed"] if negligible else []

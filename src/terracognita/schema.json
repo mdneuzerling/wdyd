@@ -26,12 +26,13 @@
     },
     "symbol": {
       "type": "object",
-      "required": ["id", "parent", "kind", "name", "file", "spans", "test", "constant", "hashes", "security"],
+      "required": ["id", "parent", "kind", "term", "name", "file", "spans", "test", "constant", "hashes", "security"],
       "additionalProperties": false,
       "properties": {
         "id": {"type": "string", "minLength": 1},
         "parent": {"$ref": "#/definitions/nullableString"},
         "kind": {"enum": ["container", "type", "callable", "value"]},
+        "term": {"type": "string", "minLength": 1},
         "name": {"type": "string"},
         "file": {"$ref": "#/definitions/nullableString"},
         "spans": {

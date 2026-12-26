@@ -1,6 +1,7 @@
 {
   "light": {
     "page": "#0e2230",
+    "haze": "#d9dcd8",
     "ocean": "#c4dbe8",
     "land": "#e4e0d5",
     "grey": "#e4e0d5",
@@ -26,6 +27,7 @@
   },
   "dark": {
     "page": "#05080b",
+    "haze": "#161c23",
     "ocean": "#101c27",
     "land": "#3b424b",
     "grey": "#3b424b",

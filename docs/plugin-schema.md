@@ -44,6 +44,7 @@ a problem reports only its own container symbol, not a guess at its contents.
 | `id` | Stable and unique. Opaque to the core. Must not depend on line numbers or order |
 | `parent` | Another symbol's `id`, or null at the top. Always a strict tree |
 | `kind` | `container`, `type`, `callable` or `value` |
+| `term` | What the language calls it, such as `module` or `method`. Shown to the reader; the core never acts on it |
 | `name` | Short name for labels |
 | `file` | File that holds it, or null for a directory with no code of its own |
 | `spans` | `[first, last]` lines, one pair for each definition |

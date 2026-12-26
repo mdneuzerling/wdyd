@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from movement import add_function, add_module, codebase, measure, remove_module
 
-from terracognita.layout import layout, neighbours
+from terracognita.layout import land, layout, neighbours
 
 
 @pytest.fixture(scope="module")
@@ -57,8 +57,25 @@ def test_same_globe_in_another_process(tree, result):
         assert json.loads(output) == result.capital
 
 
-@pytest.mark.parametrize("change", [add_module, add_function, remove_module])
-def test_existing_land_stays_put(tree, change):
+def test_land_fills_the_planet_however_little_code_there_is():
+    for symbols in (20, 1000):
+        result = layout(codebase(symbols))
+        assert len(result.owner) > 0.65 * len(land(result.resolution))
+
+
+def test_tiny_continents_beside_a_huge_one_all_get_land():
+    tree = codebase()
+    tree |= {f"tiny{i}": {"parent": None} for i in range(60)}
+    result = layout(tree)
+    assert result.capital.keys() == tree.keys()
+
+
+# Filling the planet means every addition takes a little room from everything else, so
+# these limits record how far things actually move. Tighten them if the layout improves.
+@pytest.mark.parametrize("change, stayed, mean", [
+    (add_function, 0.97, 0.5), (add_module, 0.65, 4), (remove_module, 0.85, 2.5),
+])
+def test_existing_land_stays_close(tree, change, stayed, mean):
     measured = measure(change, tree)
-    assert measured["unmoved"] >= 0.9
-    assert measured["mean"] < 1
+    assert measured["stayed"] >= stayed
+    assert measured["mean"] < mean  # degrees

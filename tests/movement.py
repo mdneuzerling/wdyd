@@ -1,5 +1,6 @@
 """How far does existing land move when the code changes? Run for the full table."""
 
+import math
 import random
 import statistics
 import time
@@ -73,43 +74,52 @@ def remove_module(tree, trial):
     return {id: s for id, s in tree.items() if id != gone and not id.startswith(gone + "::")}
 
 
-def moves(before, after):
-    """Distance each surviving symbol moved, in widths of a cell of the first globe."""
-    width = h3.average_hexagon_edge_length(before.resolution, unit="km") / 6371 * 3**0.5
-    return [h3.great_circle_distance(h3.cell_to_latlng(cell),
-                                     h3.cell_to_latlng(after.capital[id]), unit="km") / 6371 / width
-            for id, cell in before.capital.items() if id in after.capital]
+def territories(tree, result):
+    """How many cells each symbol's territory has, counting everything inside it."""
+    sizes = dict.fromkeys(tree, 0)
+    for id in result.owner.values():
+        while id:
+            sizes[id] += 1
+            id = tree[id]["parent"]
+    return sizes
+
+
+def moves(before, after, sizes):
+    """For each surviving symbol: (degrees moved, whether that is within its old radius)."""
+    cell = h3.average_hexagon_area(before.resolution, unit="km^2")
+    found = []
+    for id, old in before.capital.items():
+        if id in after.capital:
+            far = h3.great_circle_distance(
+                h3.cell_to_latlng(old), h3.cell_to_latlng(after.capital[id]), unit="km")
+            found.append((far / 111, far <= math.sqrt(sizes[id] * cell / math.pi)))
+    return found
 
 
 def measure(change, tree, trials=50):
     before = layout(tree)
-    everything, unmoved, means, rescaled = [], [], [], 0
+    sizes = territories(tree, before)
+    everything, stayed = [], []
     for trial in range(trials):
-        after = layout(change(tree, trial))
-        distances = moves(before, after)
-        everything += distances
-        unmoved.append(sum(d < 0.5 for d in distances) / len(distances))
-        means.append(statistics.fmean(distances))
-        rescaled += after.resolution != before.resolution
+        found = moves(before, layout(change(tree, trial)), sizes)
+        everything += [far for far, _ in found]
+        stayed.append(sum(near for _, near in found) / len(found))
     everything.sort()
     return {
-        "unmoved": statistics.fmean(unmoved), "worst_unmoved": min(unmoved),
-        "mean": statistics.fmean(means), "median": statistics.median(everything),
+        "stayed": statistics.fmean(stayed), "worst_stayed": min(stayed),
+        "mean": statistics.fmean(everything), "median": statistics.median(everything),
         "p95": everything[int(len(everything) * 0.95)], "max": everything[-1],
-        "rescaled": rescaled, "trials_meeting": sum(u >= 0.9 for u in unmoved) / trials,
     }
 
 
-def report(seeds=(1, 2, 3)):
-    print(f"{'change':<15}{'codebase':>9}{'unmoved':>9}{'worst run':>11}{'mean':>7}"
-          f"{'median':>8}{'p95':>7}{'max':>7}{'rescaled':>10}")
+def report(seeds=(1, 2, 3), trials=50):
+    print(f"{'change':<15}{'codebase':>9}{'stayed':>9}{'worst run':>11}"
+          f"{'mean°':>7}{'median°':>9}{'p95°':>7}{'max°':>7}")
     for change in (add_module, add_function, remove_module):
         for seed in seeds:
-            tree = codebase(seed=seed)
-            r = measure(change, tree)
-            print(f"{change.__name__:<15}{seed:>9}{r['unmoved']:>9.1%}{r['worst_unmoved']:>11.1%}"
-                  f"{r['mean']:>7.2f}{r['median']:>8.2f}{r['p95']:>7.2f}{r['max']:>7.1f}"
-                  f"{r['rescaled']:>10}")
+            r = measure(change, codebase(seed=seed), trials)
+            print(f"{change.__name__:<15}{seed:>9}{r['stayed']:>9.1%}{r['worst_stayed']:>11.1%}"
+                  f"{r['mean']:>7.2f}{r['median']:>9.2f}{r['p95']:>7.2f}{r['max']:>7.1f}")
     tree = codebase()
     start = time.perf_counter()
     result = layout(tree)

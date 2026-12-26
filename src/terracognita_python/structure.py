@@ -92,7 +92,7 @@ def module_symbol_id(path, containers):
 
 
 def directory_symbol(directory, containers):
-    return make_symbol(directory, parent_dir(directory, containers), "container",
+    return make_symbol(directory, parent_dir(directory, containers), "container", "package",
                        PurePosixPath(directory).name)
 
 
@@ -111,7 +111,7 @@ def analyse_file(path, source, module_id, test):
 
     Depends only on its arguments, so files that two snapshots share are analysed once.
     """
-    module = make_symbol(module_id, None, "container", PurePosixPath(path).stem, path, test)
+    module = make_symbol(module_id, None, "container", "module", PurePosixPath(path).stem, path, test)
     module["spans"] = [[1, source.count(b"\n") + 1]]
     module["hashes"] = {"text": digest(source), "signature": "", "body": digest(source)}
     try:
@@ -133,8 +133,8 @@ def analyse_file(path, source, module_id, test):
     return symbols, tuple(sorted(packages)), None
 
 
-def make_symbol(id, parent, kind, name, file=None, test=False):
-    return {"id": id, "parent": parent, "kind": kind, "name": name, "file": file, "spans": [],
+def make_symbol(id, parent, kind, term, name, file=None, test=False):
+    return {"id": id, "parent": parent, "kind": kind, "term": term, "name": name, "file": file, "spans": [],
             "test": test, "constant": False,
             "hashes": {"text": "", "signature": "", "body": ""}, "security": []}
 
@@ -171,7 +171,7 @@ class Definitions:
             return [statement]
         if statement.type == "type_alias_statement":
             name = statement.child_by_field_name("left").text.decode().partition("[")[0]
-            symbol = self.symbol(owner, name.strip(), "value", statement)
+            symbol = self.symbol(owner, name.strip(), "value", "type alias", statement)
             self.add_parts(symbol["id"], statement.text, normalised(statement), ())
             return [statement]
         if statement.type == "expression_statement":
@@ -187,11 +187,11 @@ class Definitions:
         header += [n for n in definition.children if n != body and n.type != "identifier"]
         signature = [token for node in header for token in normalised(node)]
         if definition.type == "class_definition":
-            symbol = self.symbol(owner, name, "type", statement)
-            symbol["kind"] = "type"  # wins if the name is also defined as something else
+            symbol = self.symbol(owner, name, "type", "class", statement)
+            symbol.update(kind="type", term="class")  # wins over other definitions of the name
             self.add_scope(symbol, body, signature)
         else:
-            symbol = self.symbol(owner, name, "callable", statement)
+            symbol = self.symbol(owner, name, "callable", callable_term(owner, header), statement)
             self.add_parts(symbol["id"], statement.text, signature, normalised(body))
 
     def add_assignment(self, owner, statement, assignment):
@@ -202,19 +202,21 @@ class Definitions:
             value = value.child_by_field_name("right")
         names = [n.text.decode() for target in targets for n in assigned_names(target)]
         for name in names:
-            symbol = self.symbol(owner, name, "value", statement)
+            term = "attribute" if owner["kind"] == "type" else "variable"
+            symbol = self.symbol(owner, name, "value", term, statement)
             final = annotation and b"Final" in annotation.text
-            symbol["constant"] = bool(CONSTANT_NAME.fullmatch(name) or final)
+            if CONSTANT_NAME.fullmatch(name) or final:
+                symbol.update(constant=True, term="constant")
             self.add_parts(symbol["id"], statement.text,
                            normalised(annotation) if annotation else (),
                            normalised(value) if value else ())
         return [statement] if names else []
 
-    def symbol(self, owner, name, kind, node):
+    def symbol(self, owner, name, kind, term, node):
         separator = "::" if owner is self.module else "."
         id = f"{owner['id']}{separator}{name}"
         if id not in self.symbols:
-            self.symbols[id] = make_symbol(id, owner["id"], kind, name, self.path, self.test)
+            self.symbols[id] = make_symbol(id, owner["id"], kind, term, name, self.path, self.test)
         self.symbols[id]["spans"].append([node.start_point.row + 1, node.end_point.row + 1])
         self.ranges.append((node.start_byte, node.end_byte, id))
         return self.symbols[id]
@@ -241,6 +243,14 @@ def statements(body):
             yield from statements(node)
         else:
             yield node
+
+
+def callable_term(owner, header):
+    if owner["kind"] != "type":
+        return "function"
+    decorators = {node.text for node in header if node.type == "decorator"}
+    return "property" if decorators & {b"@property", b"@cached_property",
+                                       b"@functools.cached_property"} else "method"
 
 
 def assigned_names(target):

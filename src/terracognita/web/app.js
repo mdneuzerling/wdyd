@@ -28,7 +28,11 @@ async function start() {
   world = await get("/api/world");
   document.title = `${world.repository} · Terra Cognita`;
   await map.ready;
-  map.lookAt(firstView());
+  // After a reload, go back to what was selected: land may have moved since.
+  const [kept, ...around] = recall();
+  const found = [kept, ...around].find((id) => world.symbols[id]);
+  if (found === kept && selectable(kept)) selected = kept;
+  map.lookAt(found ? { ...firstView(), center: world.symbols[found].at } : firstView());
   map.draw(world, selected);
   render();
   try {
@@ -58,16 +62,15 @@ async function get(url) {
   return data;
 }
 
-// Start over the biggest place that needs attention, or else the biggest place.
+// Start close in, so that the planet fills the window, over whatever most needs attention.
 function firstView() {
   const all = Object.values(world.symbols);
-  const urgency = (s) => (s.inside.red || s.state === "red" ? 2 : s.inside.orange || s.state === "orange" ? 1 : 0);
-  const [first] = all.filter((s) => s.place === "continent")
-    .sort((a, b) => urgency(b) - urgency(a) || b.size - a.size);
-  if (!first) return { center: [0, 15], zoom: 1.8 };
-  // Close enough that the continent fills much of the window, however small it is.
-  const width = 140 * Math.sqrt(first.size); // kilometres, roughly
-  return { center: first.label, zoom: Math.min(5.8, Math.max(1.8, Math.log2(30000 / width))) };
+  const [first] = ["red", "orange"].map((state) => all.find((s) => s.state === state))
+    .filter(Boolean)
+    .concat(all.filter((s) => s.place === "continent").sort((a, b) => b.size - a.size));
+  // A globe at zoom z has a radius of about 81 * 2^z pixels.
+  const zoom = Math.log2(Math.hypot(innerWidth, innerHeight) / 2 / 81) + 0.2;
+  return { center: first ? first.at : [0, 15], zoom };
 }
 
 let relationships = null;
@@ -90,11 +93,22 @@ function partOf(other, id) {
   return world.symbols[id].kind === "container" ? other === id : inside(other, id);
 }
 
+// The selection and what contains it, kept by the browser tab for the next reload.
+const memory = () => `selected in ${world.repository}`;
+const recall = () => JSON.parse(sessionStorage.getItem(memory()) ?? "[]");
+
+function remember(id) {
+  const chain = [];
+  for (let at = id; world.symbols[at]; at = world.symbols[at].parent) chain.push(at);
+  sessionStorage.setItem(memory(), JSON.stringify(chain));
+}
+
 async function select(id, fly) {
   selected = id;
+  remember(id);
   relationships = null;
   map.draw(world, selected);
-  map.showLines(changedLines);
+  map.showLines(selected ? [] : changedLines);
   render();
   if (!id) return;
   if (fly) map.flyTo(world.symbols[id]);
@@ -103,7 +117,11 @@ async function select(id, fly) {
     if (selected !== id) return;
     // Lines that stay inside the selection would only be a tangle.
     relationships = lines.filter((e) => partOf(e.source, id) !== partOf(e.target, id));
-    map.showLines([...changedLines, ...relationships]);
+    const ends = {};
+    for (const edge of relationships) {
+      for (const end of [edge.source, edge.target]) ends[end] = world.symbols[end];
+    }
+    map.showLines(relationships, true, ends);
   } catch (error) {
     status = error.message;
   }
@@ -202,7 +220,7 @@ function details(id) {
     [`${edge.kind} · ${edge.confidence} confidence · line ${edge.line}`]);
   const span = symbol.spans[0] ? `:${symbol.spans[0][0]}` : "";
   return [
-    element("h2", "", symbol.place, close),
+    element("h2", "", symbol.term, close),
     element("p", "crumbs", ...crumbs),
     entry(symbol.state, symbol.name, symbol.reasons, () => map.flyTo(symbol), symbol.unreadable),
     element("p", "muted", symbol.file ? `${symbol.file}${span}` : "folder"),

@@ -67,18 +67,23 @@ export function createMap(container, theme, onPick, selectable) {
         at: s.at, properties: { text: MARKS[s.state], state: s.state },
       }));
     },
-    showLines(lines) {
+    // Each line runs from the code that refers to the code referred to. Focused lines,
+    // those of a selected place, also get arrows and the names of the places they reach.
+    showLines(lines, focused = false, ends = {}) {
       map.getSource("lines").setData({
         type: "FeatureCollection",
         features: lines.map((line) => ({
-          type: "Feature", properties: { confidence: line.confidence },
+          type: "Feature", properties: { confidence: line.confidence, focused },
           geometry: { type: "LineString", coordinates: line.path },
         })),
       });
+      map.getSource("ends").setData(points(ends, (id, s) => ({
+        at: s.at, properties: { text: s.name },
+      })));
     },
     flyTo(symbol) {
-      const zoom = Math.max(TIERS[symbol.place] + 0.8, 3);
-      map.flyTo({ center: symbol.at, zoom: Math.max(zoom, map.getZoom()), duration: 900 });
+      // No closer than this, so that what it connects to stays in view.
+      map.flyTo({ center: symbol.at, zoom: Math.min(map.getZoom(), 4), duration: 900 });
     },
     lookAt(view) {
       map.jumpTo(view);
@@ -128,7 +133,8 @@ function style(theme) {
   return {
     version: 8,
     projection: { type: "globe" },
-    sources: { cells: source, borders: source, lines: source, marks: source, names: source },
+    sources: { cells: source, borders: source, lines: source, marks: source, names: source,
+               ends: source },
     layers: [
       { id: "ocean", type: "background", paint: { "background-color": theme.ocean } },
       { id: "cells", type: "fill", source: "cells",
@@ -149,10 +155,19 @@ function style(theme) {
       ...Object.entries(CONFIDENCE).map(([confidence, dashes]) => ({
         id: `lines-${confidence}`, type: "line", source: "lines",
         filter: ["==", ["get", "confidence"], confidence],
-        paint: { "line-color": theme.line, "line-width": 1.3,
-                 "line-opacity": ["interpolate", ["linear"], ["zoom"], 2, 0.3, 5, 0.8],
+        paint: { "line-color": theme.line,
+                 "line-width": ["case", ["get", "focused"], 2.2, 1],
+                 "line-opacity": ["case", ["get", "focused"], 1, 0.35],
                  "line-dasharray": dashes },
       })),
+      { id: "arrows", type: "symbol", source: "lines", filter: ["==", ["get", "focused"], true],
+        layout: {
+          "symbol-placement": "line", "symbol-spacing": 80, "text-field": "▶", "text-font": FONT,
+          "text-size": 12, "text-keep-upright": false,
+          "text-allow-overlap": true, "text-ignore-placement": true,
+        },
+        paint: { "text-color": theme.line, "text-halo-color": theme.labelHalo,
+                 "text-halo-width": 1 } },
       ...["orange", "red"].map((mark) => ({
         id: `mark-${mark}`, type: "symbol", source: "marks",
         filter: ["==", ["get", "state"], mark],
@@ -175,6 +190,10 @@ function style(theme) {
         },
         paint: text,
       })),
+      { id: "ends", type: "symbol", source: "ends",
+        layout: { "text-field": ["get", "text"], "text-font": FONT, "text-size": 13,
+                  "text-offset": [0, 0.8], "text-anchor": "top" },
+        paint: text },
     ],
   };
 }

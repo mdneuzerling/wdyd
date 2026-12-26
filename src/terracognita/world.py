@@ -8,7 +8,7 @@ from . import diff, geometry, snapshot
 from .layout import layout
 from .references import trace
 
-SENT = ("name", "kind", "parent", "file", "spans", "state", "reasons", "unreadable", "inside")
+SENT = ("name", "term", "kind", "parent", "file", "spans", "state", "reasons", "unreadable", "inside")
 
 
 class World:
