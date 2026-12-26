@@ -14,7 +14,7 @@ const applyTheme = () => {
 applyTheme();
 
 let world, map;
-const windows = createWindows(document.body);
+const windows = createWindows(document.body, (id, name) => openSource("id", id, name));
 let selected = null;
 let lines = null; // between symbols, once traced
 let moduleLines = []; // between modules, always shown
@@ -171,7 +171,7 @@ function inside(id, ancestor) {
 
 // Opens a window on a definition ("id") or a whole file ("file") and what has changed in it.
 function openSource(kind, value, name) {
-  windows.open(`${kind}:${value}`, name,
+  windows.open(name,
     () => get(`/api/source?world=${world.id}&${kind}=${encodeURIComponent(value)}`));
 }
 

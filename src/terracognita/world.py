@@ -42,6 +42,12 @@ class World:
         # Traced before the layout, which puts things that refer to each other side by side.
         self.found = self.ask(self.new, sorted(symbols.keys()
                                                & {s["id"] for s in self.graphs[1]["symbols"]}))
+        self.before, self.after = ({s["id"]: s for s in g["symbols"]} for g in self.graphs)
+        self.broken = {f["path"] for f in self.graphs[1]["files"] if f["problem"]}
+        # The links in each file, old and new. Those on the globe are looked up now, while
+        # the plugin has them at hand, and the rest when a window first needs them.
+        self.linked = [{}, {}]
+        self.find_links(1, {s["file"] for s in symbols.values() if s["file"] in self.new.files})
         self.cells, self.borders, self.outlines, places = geometry.draw(
             layout(symbols, self.found["edges"]), symbols)
         self.places = places
@@ -58,24 +64,41 @@ class World:
             "cells": self.cells, "borders": self.borders, "outlines": self.outlines,
         }
 
+    def find_links(self, which, paths):
+        """Ask for the links in any of these files that have not been asked about."""
+        side, known = (self.old, self.new)[which], self.linked[which]
+        wanted = sorted(set(paths) & set(side.files) - known.keys())
+        if not wanted:
+            return
+        known.update({path: {} for path in wanted})
+        for link in self.plugin.request("links", root=str(side.root), files=side.files,
+                                        paths=wanted)["links"]:
+            known[link["file"]].setdefault(link["line"], []).append(link)
+
+    def links(self, which, path):
+        """{line number: links} for one file, old (0) or new (1)."""
+        self.find_links(which, [path])
+        return self.linked[which].get(path, {})
+
     def source(self, id):
         """One definition's diff, or None if there is no such symbol in this analysis."""
-        current = self.diff["symbols"].get(id) if id in self.places else None
-        removed = next((s for s in self.diff["removed"] if s["id"] == id), None)
-        symbol = current or removed
+        previous = self.before.get(id)
+        current = self.diff["symbols"].get(id) or self.after.get(id)
+        symbol = current or previous
         if not symbol:
             return None
-        previous = next((s for s in self.graphs[0]["symbols"] if s["id"] == id), None)
-        sides, note = [], None
-        for contents, found in zip(self.contents, (previous, current)):
-            data = contents.get(symbol["file"], b"")
-            if current and current["unreadable"]:  # its lines are unknown, so show the file
+        path, sides, note = symbol["file"], [], None
+        unreadable = path in self.broken
+        for which, found in enumerate((previous, current)):
+            data = self.contents[which].get(path, b"")
+            if unreadable:  # its lines are unknown, so show the file
                 spans = [[1, len(data.splitlines())]]
                 note = "This file could not be read, so here is all of it."
             else:
                 spans = found["spans"] if found else []
-            sides.append(source.lines(data, spans, symbol["file"]))
-        return self.shown(symbol["name"], symbol["term"], symbol["file"], sides, note)
+            links = self.links(which, path) if spans else {}
+            sides.append(source.lines(data, spans, path or "", links))
+        return self.shown(symbol["name"], symbol["term"], path, sides, note)
 
     def file(self, path):
         """A whole file's diff, for one that is not on the globe, or None if it is not one."""
@@ -92,7 +115,8 @@ class World:
         elif max(len(old), len(new)) > source.MAX_BYTES:
             note = "This file is too large to show."
         else:
-            sides = [source.whole(data, path) for data in (old, new)]
+            sides = [source.whole(data, path, self.links(which, path))
+                     for which, data in enumerate((old, new))]
         return self.shown(path.split("/")[-1], listed["role"], path, sides, note)
 
     def shown(self, name, term, path, sides, note):

@@ -40,21 +40,44 @@ def highlight(data, path):
     return result
 
 
-def lines(data, spans, path):
-    """[(line number, text, parts)] for the lines inside `spans`, with a GAP between spans."""
+def link(parts, found):
+    """Cut a line's parts around each link, and give the pieces inside it a third item: its ID."""
+    text = "".join(part[1] for part in parts)
+    for item in found:
+        start, end = item["column"], item["column"] + len(item["name"])
+        if text[start:end] != item["name"]:  # the file has changed since it was looked at
+            continue
+        cut, position = [], 0
+        for kind, piece, *target in parts:
+            a, b = (min(max(edge - position, 0), len(piece)) for edge in (start, end))
+            for inside, chunk in ((False, piece[:a]), (True, piece[a:b]), (False, piece[b:])):
+                if chunk:
+                    cut.append([kind, chunk, *([item["target"]] if inside else target)])
+            position += len(piece)
+        parts = cut
+    return parts
+
+
+def lines(data, spans, path, links={}):
+    """[(line number, text, parts)] for the lines inside `spans`, with a GAP between spans.
+
+    `links` is {line number: links}, for the names in this file that can be followed.
+    """
     every = data.splitlines()  # bytes split where line numbers are counted from
     coloured = highlight(data, path)
     found = []
     for first, last in spans:
         if found:
             found.append((None, GAP, []))
-        found += zip(range(first, last + 1), every[first - 1:last], coloured[first - 1:last])
+        found += [(number, text, link(parts, links.get(number, ())))
+                  for number, text, parts in zip(range(first, last + 1), every[first - 1:last],
+                                                 coloured[first - 1:last])]
     return found
 
 
-def whole(data, path):
+def whole(data, path, links={}):
     """Every line of a file, as `lines` gives them."""
-    return lines(data, [[1, len(data.splitlines())]], path)
+    return lines(data, [[1, len(data.splitlines())]], path, links)
 
 
 def rows(old, new):

@@ -1,7 +1,8 @@
 // Windows that can be dragged, stacked, resized and closed. Each shows one definition.
 
-export function createWindows(parent) {
-  const open = new Map(); // key -> window
+// `follow(id, name)` is called when a linked name in the code is clicked.
+export function createWindows(parent, follow) {
+  let opened = 0;
   let front = 10; // above the haze and the panel
 
   function raise(node) {
@@ -9,30 +10,25 @@ export function createWindows(parent) {
   }
 
   return {
-    async open(key, name, load) {
-      if (open.has(key)) return raise(open.get(key));
+    async open(name, load) {
       const title = element("span", "title", name);
       const close = element("button", "", "×");
       close.title = "Close";
       const bar = element("div", "titlebar", title, close);
       const body = element("div", "code", element("p", "", "Loading…"));
       const node = element("section", "window", bar, body);
-      const step = (open.size % 8) * 28;
+      const step = (opened++ % 8) * 28; // so that one does not hide another
       node.style.left = `${Math.min(330 + step, Math.max(0, innerWidth - 740))}px`;
       node.style.top = `${40 + step}px`;
-      open.set(key, node);
       parent.append(node);
       raise(node);
       node.addEventListener("pointerdown", () => raise(node));
-      close.addEventListener("click", () => {
-        node.remove();
-        open.delete(key);
-      });
+      close.addEventListener("click", () => node.remove());
       drag(node, bar);
       try {
         const source = await load();
         title.replaceChildren(`${source.name} `, element("i", "", `${source.term} · ${source.path}`));
-        show(body, source);
+        show(body, source, follow);
       } catch (error) {
         body.replaceChildren(element("p", "", error.message));
       }
@@ -58,21 +54,30 @@ function drag(node, bar) {
 }
 
 // The diff, laid out as Git would: old number, new number, mark, text.
-function show(body, { rows, note }) {
+function show(body, { rows, note }, follow) {
   const classes = { "+": "line added", "-": "line removed", gap: "line gap", " ": "line" };
   const lines = rows.map((row) => element("div", classes[row.mark],
     ...(row.mark === "gap" ? [] : [
       element("span", "number", row.old ?? ""),
       element("span", "number", row.new ?? ""),
       element("span", "mark", row.mark),
-      element("span", "", ...row.parts.map(([kind, text]) =>
-        kind ? element("span", `code-${kind}`, text) : text)),
+      element("span", "", ...row.parts.map((part) => piece(part, follow))),
     ])));
   const empty = rows.length ? null : element("p", "", "There is no code to show.");
   body.replaceChildren(...[note && element("p", "", note), empty,
     element("div", "lines", ...lines)].filter(Boolean));
   const first = body.querySelector(".added, .removed");
   if (first) body.scrollTop = Math.max(0, first.offsetTop - 60);
+}
+
+// A piece of a line. One with a target is underlined, and opens that definition.
+function piece([kind, text, target], follow) {
+  if (!target) return kind ? element("span", `code-${kind}`, text) : text;
+  const node = element("span", kind ? `goto code-${kind}` : "goto", text);
+  node.addEventListener("click", () => {
+    if (getSelection().isCollapsed) follow(target, text); // not at the end of selecting text
+  });
+  return node;
 }
 
 // Text is only ever added as text, so code cannot become part of the page.

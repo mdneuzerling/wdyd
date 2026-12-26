@@ -15,12 +15,14 @@ is [`schema.json`](../src/terracognita/schema.json).
 | `{"op": "describe"}` | `schema_version`, `language`, `ignore_dirs` |
 | `{"op": "structure", "root", "files"}` | `files`, `symbols`, `dependencies` |
 | `{"op": "references", "root", "files", "symbols"}` | `edges`, `unresolved` |
+| `{"op": "links", "root", "files", "paths"}` | `links` |
 
 - `root` is an absolute directory. `files` lists every file in the snapshot, relative to
   `root`, with `/` separators.
 - `ignore_dirs` names directories to skip when there is no Git to say what is ignored.
 - `references` takes symbol IDs and returns what those symbols refer to **and** what
   refers to them. It is separate because it is slow.
+- `links` takes files and returns the names in them that can be followed to a definition.
 - A request that fails gets `{"error": "message"}`. The plugin keeps running.
 
 ## Files
@@ -83,3 +85,10 @@ An edge runs from the code that mentions something (`source`) to what it mention
 
 `unresolved` lists names, mentioned by the requested symbols, for which no definition was
 found at all. The core uses it to spot references to removed code.
+
+## Links
+
+A link is a name in a file that leads to exactly one definition in the snapshot. `file`,
+`line` and `column` (characters from the start of the line, from 0) say where it is, `name`
+is the text found there, and `target` is a symbol ID that has code to show. A plugin leaves
+out names it is not sure of, and names that are being defined.

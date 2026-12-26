@@ -5,6 +5,7 @@ symbols, and those elsewhere that are spelled like one of them.
 """
 
 import functools
+import hashlib
 import sys
 import sysconfig
 from collections import defaultdict
@@ -20,11 +21,28 @@ RANK = {"low": 0, "medium": 1, "high": 2}
 
 def references(root, files, symbols):
     """Answer a `references` request."""
-    return index(root, tuple(files)).trace(set(symbols))
+    return current(root, files).trace(set(symbols))
+
+
+def links(root, files, paths):
+    """Answer a `links` request."""
+    return current(root, files).links(paths)
+
+
+def current(root, files):
+    """The index of a snapshot as it is on disk now: a working tree can be edited."""
+    present, digest = [], hashlib.sha256()
+    for path in files:
+        file = Path(root) / path
+        if file.is_file() and not file.is_symlink():  # may have changed since it was listed
+            present.append(path)
+            content = file.read_bytes()
+            digest.update(f"{path}\0{len(content)}\0".encode() + content)
+    return index(root, tuple(present), digest.digest())
 
 
 @functools.lru_cache(maxsize=2)
-def index(root, files):
+def index(root, files, digest):
     return Index(Path(root).resolve(), files)
 
 
@@ -49,6 +67,7 @@ class Index:
         self.environment = jedi.InterpreterEnvironment()  # never runs a repository's Python
         self.mentions = {path: mentions((root / path).read_bytes()) for path in self.files}
         self.scripts, self.resolved = {}, {}
+        self.definitions = set()  # where a mention is itself what it leads to
 
     def import_path(self):
         """The repository's import roots and the standard library, but nothing installed."""
@@ -91,6 +110,22 @@ class Index:
                 "unresolved": [{"source": s, "name": n, "line": line}
                                for s, n, line in sorted(unresolved)]}
 
+    def links(self, paths):
+        """Each name in these files that leads to exactly one definition of ours."""
+        found = []
+        for path in paths:
+            for mention in self.mentions.get(path, ()):
+                targets, confidence = self.targets(path, mention)
+                if confidence != "high" or not targets:
+                    continue
+                [target] = targets
+                defines = (path, mention.line, mention.column) in self.definitions
+                if defines or not self.symbols[target]["spans"]:  # nothing to go to
+                    continue
+                found.append({"file": path, "line": mention.line, "column": mention.column,
+                              "name": mention.name, "target": target})
+        return {"links": found}
+
     def owner(self, path, line):
         """The innermost symbol holding this line."""
         holding = [id for first, last, id in self.spans[path] if first <= line <= last]
@@ -116,8 +151,10 @@ class Index:
         ids, outside = set(), False
         for name in found:
             where = (path, mention.line, mention.column)
-            if mention.imported and self.locate(name.module_path, name.line, name.column) == where:
-                continue  # an import that only leads back to itself has not been resolved
+            if self.locate(name.module_path, name.line, name.column) == where:
+                if mention.imported:
+                    continue  # an import that only leads back to itself has not been resolved
+                self.definitions.add(where)
             if id := self.symbol_for(name):
                 ids.add(id)
             else:

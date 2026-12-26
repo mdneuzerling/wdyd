@@ -133,7 +133,7 @@ def test_code_is_coloured_as_part_of_its_whole_file():
 def test_colouring_never_changes_the_text(world):
     built = world({"app/store.py": BASE.replace("LIMIT = 1", "LIMIT = 'two'  # \t<b>")})
     for row in built.source("app/store.py")["rows"]:
-        assert "".join(text for _, text in row["parts"]) == row["text"]
+        assert "".join(text for _, text, *_ in row["parts"]) == row["text"]
 
 
 def test_a_file_of_an_unknown_type_is_left_plain():

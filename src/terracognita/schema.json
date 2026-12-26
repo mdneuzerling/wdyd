@@ -88,6 +88,18 @@
         "line": {"$ref": "#/definitions/line"}
       }
     },
+    "link": {
+      "type": "object",
+      "required": ["file", "line", "column", "name", "target"],
+      "additionalProperties": false,
+      "properties": {
+        "file": {"type": "string"},
+        "line": {"$ref": "#/definitions/line"},
+        "column": {"type": "integer", "minimum": 0},
+        "name": {"type": "string", "minLength": 1},
+        "target": {"type": "string"}
+      }
+    },
     "unresolved": {
       "type": "object",
       "required": ["source", "name", "line"],
@@ -118,6 +130,14 @@
         "files": {"type": "array", "items": {"$ref": "#/definitions/file"}},
         "symbols": {"type": "array", "items": {"$ref": "#/definitions/symbol"}},
         "dependencies": {"type": "array", "items": {"$ref": "#/definitions/dependency"}}
+      }
+    },
+    "links": {
+      "type": "object",
+      "required": ["links"],
+      "additionalProperties": false,
+      "properties": {
+        "links": {"type": "array", "items": {"$ref": "#/definitions/link"}}
       }
     },
     "references": {

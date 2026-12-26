@@ -5,7 +5,7 @@ import sys
 import traceback
 import warnings
 
-from .references import references
+from .references import links, references
 from .structure import structure
 
 IGNORE_DIRS = ["__pycache__", "venv", "env", "node_modules", "build", "dist", "site-packages"]
@@ -19,6 +19,8 @@ def answer(request):
             return structure(request["root"], request["files"])
         case "references":
             return references(request["root"], request["files"], request["symbols"])
+        case "links":
+            return links(request["root"], request["files"], request["paths"])
         case other:
             raise ValueError(f"unknown request: {other}")
 

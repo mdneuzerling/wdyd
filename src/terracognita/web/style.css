@@ -82,6 +82,7 @@ p { margin: 2px 0; }
 .line.added { background: var(--added); }
 .line.removed { background: var(--removed); }
 .line.gap { height: 1.5em; border-block: 1px dashed var(--windowEdge); }
+.goto { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .code-comment { color: var(--codeComment); font-style: italic; }
 .code-keyword { color: var(--codeKeyword); }
 .code-string { color: var(--codeString); }
