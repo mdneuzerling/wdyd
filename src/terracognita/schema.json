@@ -1,0 +1,132 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Terra Cognita plugin replies, version 1",
+  "description": "See docs/plugin-schema.md. Each definition under 'replies' is the reply to the request of the same name.",
+  "definitions": {
+    "nullableString": {"type": ["string", "null"]},
+    "line": {"type": "integer", "minimum": 1},
+    "problem": {
+      "type": ["object", "null"],
+      "required": ["line", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "line": {"$ref": "#/definitions/line"},
+        "message": {"type": "string"}
+      }
+    },
+    "file": {
+      "type": "object",
+      "required": ["path", "role", "problem"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {"type": "string"},
+        "role": {"enum": ["source", "test", "manifest", "unsupported"]},
+        "problem": {"$ref": "#/definitions/problem"}
+      }
+    },
+    "symbol": {
+      "type": "object",
+      "required": ["id", "parent", "kind", "name", "file", "spans", "test", "constant", "hashes", "security"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "parent": {"$ref": "#/definitions/nullableString"},
+        "kind": {"enum": ["container", "type", "callable", "value"]},
+        "name": {"type": "string"},
+        "file": {"$ref": "#/definitions/nullableString"},
+        "spans": {
+          "type": "array",
+          "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/definitions/line"}}
+        },
+        "test": {"type": "boolean"},
+        "constant": {"type": "boolean"},
+        "hashes": {
+          "type": "object",
+          "required": ["text", "signature", "body"],
+          "additionalProperties": false,
+          "properties": {
+            "text": {"type": "string"},
+            "signature": {"type": "string"},
+            "body": {"type": "string"}
+          }
+        },
+        "security": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["rule", "message", "line"],
+            "additionalProperties": false,
+            "properties": {
+              "rule": {"type": "string"},
+              "message": {"type": "string"},
+              "line": {"$ref": "#/definitions/line"}
+            }
+          }
+        }
+      }
+    },
+    "dependency": {
+      "type": "object",
+      "required": ["name", "file", "symbol"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"type": "string"},
+        "file": {"type": "string"},
+        "symbol": {"$ref": "#/definitions/nullableString"}
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["source", "target", "kind", "confidence", "line"],
+      "additionalProperties": false,
+      "properties": {
+        "source": {"type": "string"},
+        "target": {"type": "string"},
+        "kind": {"enum": ["calls", "inherits", "imports", "uses"]},
+        "confidence": {"enum": ["high", "medium", "low"]},
+        "line": {"$ref": "#/definitions/line"}
+      }
+    },
+    "unresolved": {
+      "type": "object",
+      "required": ["source", "name", "line"],
+      "additionalProperties": false,
+      "properties": {
+        "source": {"type": "string"},
+        "name": {"type": "string"},
+        "line": {"$ref": "#/definitions/line"}
+      }
+    }
+  },
+  "replies": {
+    "describe": {
+      "type": "object",
+      "required": ["schema_version", "language", "ignore_dirs"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {"const": 1},
+        "language": {"type": "string"},
+        "ignore_dirs": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "structure": {
+      "type": "object",
+      "required": ["files", "symbols", "dependencies"],
+      "additionalProperties": false,
+      "properties": {
+        "files": {"type": "array", "items": {"$ref": "#/definitions/file"}},
+        "symbols": {"type": "array", "items": {"$ref": "#/definitions/symbol"}},
+        "dependencies": {"type": "array", "items": {"$ref": "#/definitions/dependency"}}
+      }
+    },
+    "references": {
+      "type": "object",
+      "required": ["edges", "unresolved"],
+      "additionalProperties": false,
+      "properties": {
+        "edges": {"type": "array", "items": {"$ref": "#/definitions/edge"}},
+        "unresolved": {"type": "array", "items": {"$ref": "#/definitions/unresolved"}}
+      }
+    }
+  }
+}

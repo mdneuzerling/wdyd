@@ -1,0 +1,64 @@
+import json
+import os
+import random
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from movement import add_function, add_module, codebase, measure, remove_module
+
+from terracognita.layout import layout, neighbours
+
+
+@pytest.fixture(scope="module")
+def tree():
+    return codebase()
+
+
+@pytest.fixture(scope="module")
+def result(tree):
+    return layout(tree)
+
+
+def continent(tree, id):
+    while tree[id]["parent"]:
+        id = tree[id]["parent"]
+    return id
+
+
+def test_every_symbol_has_its_own_city(tree, result):
+    assert result.capital.keys() == tree.keys()
+    assert len(set(result.capital.values())) == len(tree)
+    assert all(result.owner[cell] == id for id, cell in result.capital.items())
+
+
+def test_continents_never_touch(tree, result):
+    for cell, id in result.owner.items():
+        for n in neighbours(cell):
+            if n in result.owner:
+                assert continent(tree, result.owner[n]) == continent(tree, id)
+
+
+def test_input_order_does_not_matter(tree, result):
+    ids = list(tree)
+    random.Random(0).shuffle(ids)
+    assert layout({id: tree[id] for id in ids}) == result
+
+
+def test_same_globe_in_another_process(tree, result):
+    script = ("import json, sys; from terracognita.layout import layout; "
+              "print(json.dumps(layout(json.load(sys.stdin)).capital))")
+    for seed in ("1", "2"):
+        output = subprocess.run(
+            [sys.executable, "-c", script], input=json.dumps(tree), capture_output=True,
+            text=True, check=True, env={**os.environ, "PYTHONHASHSEED": seed},
+            cwd=Path(__file__).parent).stdout
+        assert json.loads(output) == result.capital
+
+
+@pytest.mark.parametrize("change", [add_module, add_function, remove_module])
+def test_existing_land_stays_put(tree, change):
+    measured = measure(change, tree)
+    assert measured["unmoved"] >= 0.9
+    assert measured["mean"] < 1

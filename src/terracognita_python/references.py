@@ -1,0 +1,196 @@
+"""Find what refers to what.
+
+Jedi is slow, so it is only asked about names that could matter: those inside the requested
+symbols, and those elsewhere that are spelled like one of them.
+"""
+
+import functools
+import sys
+import sysconfig
+from collections import defaultdict
+from pathlib import Path
+
+import jedi
+import tree_sitter
+
+from .structure import LANGUAGE, descendants, structure
+
+RANK = {"low": 0, "medium": 1, "high": 2}
+
+
+def references(root, files, symbols):
+    """Answer a `references` request."""
+    return index(root, tuple(files)).trace(set(symbols))
+
+
+@functools.lru_cache(maxsize=2)
+def index(root, files):
+    return Index(Path(root).resolve(), files)
+
+
+class Index:
+    """One snapshot's symbols and the names mentioned in each file."""
+
+    def __init__(self, root, files):
+        graph = structure(root, files)
+        self.symbols = {s["id"]: s for s in graph["symbols"]}
+        self.root = root
+        self.files = [f["path"] for f in graph["files"]
+                      if f["role"] in ("source", "test") and not f["problem"]]
+        self.spans = defaultdict(list)  # file -> (first line, last line, ID), widest first
+        self.named = defaultdict(set)  # name -> IDs
+        for id, symbol in self.symbols.items():
+            self.named[symbol["name"]].add(id)
+            if symbol["file"]:
+                self.spans[symbol["file"]] += [(a, b, id) for a, b in symbol["spans"]]
+        for spans in self.spans.values():
+            spans.sort(key=lambda span: span[0] - span[1])
+        self.project = jedi.Project(root, sys_path=self.import_path(), smart_sys_path=False)
+        self.environment = jedi.InterpreterEnvironment()  # never runs a repository's Python
+        self.mentions = {path: mentions((root / path).read_bytes()) for path in self.files}
+        self.scripts, self.resolved = {}, {}
+
+    def import_path(self):
+        """The repository's import roots and the standard library, but nothing installed."""
+        containers = {id for id, s in self.symbols.items() if s["kind"] == "container"}
+        roots = {str(self.root)}
+        for id in containers:
+            if self.symbols[id]["parent"] is None:
+                roots.add(str((self.root / id).parent))
+        standard = [sysconfig.get_path("stdlib"), sysconfig.get_path("platstdlib")]
+        standard.append(str(Path(standard[1]) / "lib-dynload"))
+        return sorted(roots) + [p for p in standard if p in sys.path or Path(p).is_dir()]
+
+    def trace(self, wanted):
+        wanted &= self.symbols.keys()
+        names = {self.symbols[id]["name"] for id in wanted}
+        edges, unresolved = {}, set()
+        for path in self.files:
+            aliases = {m.alias for m in self.mentions[path] if m.alias and m.name in names}
+            for mention in self.mentions[path]:
+                source = self.owner(path, mention.line)
+                if not (source in wanted or mention.name in names or mention.name in aliases):
+                    continue
+                targets, confidence = self.targets(path, mention)
+                if targets is None:  # Jedi found nothing
+                    others = self.named.get(mention.name, set()) - {source}
+                    if len(others) == 1:
+                        targets, confidence = others, "low"
+                    else:
+                        if source in wanted or mention.name in names:
+                            unresolved.add((source, mention.name, mention.line))
+                        continue
+                for target in targets:
+                    if target == source or not (source in wanted or target in wanted):
+                        continue
+                    key = source, target, mention.kind
+                    if key not in edges or RANK[confidence] > RANK[edges[key]["confidence"]]:
+                        edges[key] = {"source": source, "target": target, "kind": mention.kind,
+                                      "confidence": confidence, "line": mention.line}
+        return {"edges": [edges[key] for key in sorted(edges)],
+                "unresolved": [{"source": s, "name": n, "line": line}
+                               for s, n, line in sorted(unresolved)]}
+
+    def owner(self, path, line):
+        """The innermost symbol holding this line."""
+        holding = [id for first, last, id in self.spans[path] if first <= line <= last]
+        return holding[-1]
+
+    def targets(self, path, mention):
+        """(symbol IDs, confidence), with IDs None if the name leads nowhere."""
+        key = path, mention.line, mention.column
+        if key not in self.resolved:
+            self.resolved[key] = self.resolve(path, mention)
+        return self.resolved[key]
+
+    def resolve(self, path, mention):
+        try:
+            if path not in self.scripts:
+                self.scripts[path] = jedi.Script(
+                    (self.root / path).read_text("utf-8"), path=self.root / path,
+                    project=self.project, environment=self.environment)
+            found = self.scripts[path].goto(mention.line, mention.column, follow_imports=True)
+        except Exception as error:  # Jedi can fail on unusual code; say so and carry on
+            print(f"jedi: {path}:{mention.line}: {error!r}", file=sys.stderr)
+            return None, "low"
+        ids, outside = set(), False
+        for name in found:
+            where = (path, mention.line, mention.column)
+            if mention.imported and self.locate(name.module_path, name.line, name.column) == where:
+                continue  # an import that only leads back to itself has not been resolved
+            if id := self.symbol_for(name):
+                ids.add(id)
+            else:
+                outside = True  # a local variable, or something outside the repository
+        if not ids and not outside:
+            return None, "low"
+        return ids, "high" if len(ids) == 1 and not outside else "medium"
+
+    def locate(self, module_path, line, column):
+        if module_path is None or not Path(module_path).is_relative_to(self.root):
+            return None
+        return Path(module_path).relative_to(self.root).as_posix(), line, column
+
+    def symbol_for(self, name):
+        """The symbol that a Jedi definition is, if it is one of ours."""
+        where = self.locate(name.module_path, name.line, name.column)
+        if where is None:
+            return None
+        path, line, _ = where
+        if name.type == "module":
+            directory = str(Path(path).parent)
+            if path.endswith("__init__.py") and directory in self.symbols:
+                return directory
+            return path if path in self.symbols else None
+        if line is None or path not in self.spans:  # Jedi does not always know where
+            return None
+        holding = [id for first, last, id in self.spans[path]
+                   if first <= line <= last and self.symbols[id]["name"] == name.name]
+        return holding[-1] if holding else None
+
+
+class Mention:
+    def __init__(self, node, lines, kind, imported, alias=None):
+        row, byte_column = node.start_point
+        self.name = node.text.decode()
+        self.line = row + 1
+        self.column = len(lines[row][:byte_column].decode("utf-8", "replace"))  # Jedi counts characters
+        self.kind, self.imported, self.alias = kind, imported, alias
+
+
+def mentions(source):
+    """Every name in a file that refers to something, as opposed to defining it."""
+    tree = tree_sitter.Parser(LANGUAGE).parse(source)
+    lines = source.split(b"\n")
+    special = {}  # node ID -> kind, or None for names that are not references
+    imported, aliases = set(), {}
+    for node in descendants(tree.root_node, {
+            "class_definition", "function_definition", "keyword_argument", "call",
+            "import_statement", "import_from_statement"}):
+        if node.type in ("class_definition", "function_definition"):
+            special[node.child_by_field_name("name").id] = None
+            if bases := node.child_by_field_name("superclasses"):
+                for found in descendants(bases, {"identifier"}):
+                    special.setdefault(found.id, "inherits")
+        elif node.type == "keyword_argument":
+            special[node.child_by_field_name("name").id] = None
+        elif node.type == "call":
+            function = node.child_by_field_name("function")
+            if function.type == "attribute":
+                function = function.child_by_field_name("attribute")
+            special.setdefault(function.id, "calls")
+        else:
+            imported |= {n.id for n in descendants(node, {"identifier"})}
+            for item in node.children_by_field_name("name"):
+                if item.type == "aliased_import":
+                    alias = item.child_by_field_name("alias")
+                    original = list(descendants(item.child_by_field_name("name"), {"identifier"}))
+                    aliases[original[-1].id] = alias.text.decode()
+                    special[alias.id] = None
+    result = []
+    for node in descendants(tree.root_node, {"identifier"}):
+        kind = "imports" if node.id in imported else special.get(node.id, "uses")
+        if node.id in special and special[node.id] is None:
+            continue
+        result.append(Mention(node, lines, kind, node.id in imported, aliases.get(node.id)))
+    return result
