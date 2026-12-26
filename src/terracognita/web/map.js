@@ -14,7 +14,7 @@ const CONFIDENCE = { high: [1, 0], medium: [4, 2], low: [1, 2] };
 const BORDERS = { coast: 1, object: 2.6, member: 1 };
 const EMPTY = { type: "FeatureCollection", features: [] };
 
-export function createMap(container, theme, onPick, selectable) {
+export function createMap(container, theme, onPick) {
   const map = new maplibregl.Map({
     container, style: style(theme), center: [0, 15], zoom: 1.8, maxZoom: 8,
     attributionControl: false, dragRotate: false, pitchWithRotate: false,
@@ -27,14 +27,9 @@ export function createMap(container, theme, onPick, selectable) {
   map.on("click", (event) => {
     const [name] = map.queryRenderedFeatures(event.point, { layers: names });
     const [cell] = map.queryRenderedFeatures(event.point, { layers: ["cells"] });
-    const hit = name && selectable(name.properties.id) ? name : cell;
-    const id = hit?.properties.id;
-    onPick(id && selectable(id) ? id : null);
+    onPick((name ?? cell)?.properties.id ?? null);
   });
-  map.on("mousemove", "cells", (event) => {
-    const { id } = event.features[0].properties;
-    map.getCanvas().style.cursor = selectable(id) ? "pointer" : "";
-  });
+  map.on("mousemove", "cells", () => (map.getCanvas().style.cursor = "pointer"));
   map.on("mouseleave", "cells", () => (map.getCanvas().style.cursor = ""));
 
   let current = theme;
@@ -59,25 +54,27 @@ export function createMap(container, theme, onPick, selectable) {
       }
       addImages();
     },
-    draw(world, selected) {
+    // `view` says what is selected, and which land, coasts and names to show.
+    draw(world, view) {
       const { symbols } = world;
-      // The selection covers everything inside it.
-      const within = (id) => id === selected || (id !== null && within(symbols[id]?.parent ?? null));
-      const cells = world.cells.features.map((cell) => {
+      const cells = world.cells.features.filter((f) => view.land(f.properties.id)).map((cell) => {
         const { id } = cell.properties;
         const { state, unreadable } = symbols[id];
-        const chosen = selected !== null && within(id);
-        return { ...cell, properties: { id, state, unreadable, selected: chosen } };
+        return { ...cell, properties: { id, state, unreadable, selected: view.selected(id) } };
       });
       map.getSource("cells").setData({ type: "FeatureCollection", features: cells });
-      map.getSource("borders").setData(world.borders);
+      map.getSource("borders").setData({
+        type: "FeatureCollection",
+        features: world.borders.features.filter(({ properties: { level, owners } }) =>
+          level === "coast" ? view.coast(owners[0]) : owners.some(view.land)),
+      });
       map.getSource("outlines").setData({
         type: "FeatureCollection",
         features: world.outlines.features
           .map((f) => ({ ...f, properties: { id: f.properties.id, state: symbols[f.properties.id].state } }))
-          .filter((f) => f.properties.state !== "grey"),
+          .filter((f) => f.properties.state !== "grey" && view.land(f.properties.id)),
       });
-      map.getSource("names").setData(points(symbols, (id, s) => ({
+      map.getSource("names").setData(points(symbols, (id, s) => view.name(id) && ({
         at: s.label,
         properties: {
           name: s.name,

@@ -47,9 +47,10 @@ def draw(layout, symbols):
             outlines.setdefault(id, []).append([corners[a], beside(corners[b], corners[a])])
         level = border_level(owners, chain, symbols)
         if level:
-            lines.setdefault(level, []).append([corners[a], beside(corners[b], corners[a])])
-    borders = [feature("MultiLineString", segments, level=level)
-               for level, segments in sorted(lines.items())]
+            between = level, tuple(sorted(set(owners)))
+            lines.setdefault(between, []).append([corners[a], beside(corners[b], corners[a])])
+    borders = [feature("MultiLineString", segments, level=level, owners=owners)
+               for (level, owners), segments in sorted(lines.items())]
 
     places = {}
     for id, symbol in symbols.items():

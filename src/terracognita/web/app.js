@@ -20,7 +20,7 @@ let lines = null; // between symbols, once traced
 let moduleLines = []; // between modules, always shown
 let status = "Tracing references…";
 
-map = createMap("map", theme(), (id) => select(id, false), selectable);
+map = createMap("map", theme(), (id) => select(id, false));
 dark.addEventListener("change", () => {
   applyTheme();
   map.setTheme(theme());
@@ -34,9 +34,9 @@ async function start() {
   // After a reload, go back to what was selected: land may have moved since.
   const [kept, ...around] = recall();
   const found = [kept, ...around].find((id) => world.symbols[id]);
-  if (found === kept && selectable(kept)) selected = kept;
+  if (found && found === kept) selected = kept;
   map.lookAt(found ? { ...firstView(), center: world.symbols[found].at } : firstView());
-  map.draw(world, selected);
+  map.draw(world, focus());
   render();
   try {
     const traced = await get(`/api/references?world=${world.id}`);
@@ -51,9 +51,9 @@ async function start() {
   } catch (error) {
     status = `References could not be traced: ${error.message}`;
   }
-  map.draw(world, selected);
   if (selected) select(selected, false);
   else {
+    map.draw(world, focus());
     showLines();
     render();
   }
@@ -77,22 +77,50 @@ function firstView() {
   return { center: first ? first.at : [0, 15], zoom };
 }
 
-// Continents are mostly frames for other places. They can be selected only when code of
-// their own, such as an import, has something to report.
-function selectable(id) {
-  const symbol = world?.symbols[id];
-  return Boolean(symbol) && (symbol.kind !== "container" || symbol.state !== "grey" || symbol.unreadable);
+// The module a symbol is in, or the symbol itself if it is one.
+function moduleOf(id) {
+  while (world.symbols[id] && world.symbols[id].kind !== "container") id = world.symbols[id].parent;
+  return id;
 }
 
-// Selects a place if it has anything to show, and otherwise just goes there.
-function visit(id) {
-  if (selectable(id)) select(id, true);
-  else map.flyTo(world.symbols[id]);
-}
-
-// Does `other` count as part of the selected place?
+// Does `other` count as part of the selected place? A module's submodules are places of
+// their own.
 function partOf(other, id) {
-  return world.symbols[id].kind === "container" ? other === id : inside(other, id);
+  return world.symbols[id].kind === "container" ? moduleOf(other) === id : inside(other, id);
+}
+
+// Whether the selection's lines name this place. The selection is named already, and so is a
+// module, by its badge.
+const labelled = (id) => !partOf(id, selected) && world.symbols[id].kind !== "container";
+
+// What the map shows. A selection hides whatever no reference joins to it: a selected module
+// leaves only related modules; an object leaves only related objects, among the outlines of
+// all the modules.
+function focus() {
+  const all = () => true;
+  const view = { selected: (id) => selected !== null && partOf(id, selected),
+                 land: all, coast: all, name: all };
+  if (!selected || !lines) return view; // what is related is not yet known
+
+  const ids = Object.keys(world.symbols);
+  const ends = relationships(selected)
+    .map((e) => (partOf(e.source, selected) ? e.target : e.source));
+  const linked = new Set(ends);
+  const unnamed = (id) => !(linked.has(id) && labelled(id)); // or it would be named twice
+  if (world.symbols[selected].kind === "container") {
+    const modules = new Set([selected, ...ends.map(moduleOf)]);
+    const shown = (id) => modules.has(moduleOf(id));
+    return { ...view, land: shown, coast: shown, name: (id) => shown(id) && unnamed(id) };
+  }
+  // A related class brings its members; a related module brings only code of its own.
+  const land = new Set(ids.filter((id) => inside(id, selected) || ends.some((end) =>
+    id === end || (world.symbols[end].kind !== "container" && inside(id, end)))));
+  // Keep the names of the classes around what is shown, and of every module.
+  const names = new Set(ids.filter((id) => world.symbols[id].kind === "container"));
+  for (let id of land) {
+    for (; world.symbols[id] && !names.has(id); id = world.symbols[id].parent) names.add(id);
+  }
+  return { ...view, land: (id) => land.has(id), name: (id) => names.has(id) && unnamed(id) };
 }
 
 // The selection and what contains it, kept by the browser tab for the next reload.
@@ -108,7 +136,7 @@ function remember(id) {
 function select(id, fly) {
   selected = id;
   remember(id);
-  map.draw(world, selected);
+  map.draw(world, focus());
   showLines();
   render();
   if (id && fly) map.flyTo(world.symbols[id]);
@@ -119,8 +147,8 @@ function relationships(id) {
   return lines.filter((e) => partOf(e.source, id) !== partOf(e.target, id));
 }
 
-// Module lines always show. With nothing selected, so do the lines of changed code, and
-// the map adds the rest between objects as you zoom in. A selection shows only its own.
+// With nothing selected, module lines and the lines of changed code show, and the map adds
+// the rest between objects as you zoom in. A selection shows only its own.
 function showLines() {
   if (!selected || !lines) {
     const objects = (lines ?? []).filter((e) => e.changed || e.objects)
@@ -131,9 +159,9 @@ function showLines() {
   const own = relationships(selected);
   const ends = {};
   for (const end of own.flatMap((e) => [e.source, e.target])) {
-    if (!partOf(end, selected)) ends[end] = world.symbols[end]; // the selection is named already
+    if (labelled(end)) ends[end] = world.symbols[end];
   }
-  map.showLines([...moduleLines, ...own.map((e) => ({ ...e, focused: true }))], ends);
+  map.showLines(own.map((e) => ({ ...e, focused: true })), ends);
 }
 
 function inside(id, ancestor) {
@@ -180,7 +208,7 @@ const shortName = (id) => (world.symbols[id] ? id.split("/").pop() : id);
 
 function symbolEntry(id, reasons) {
   const symbol = world.symbols[id];
-  return entry(symbol.state, shortName(id), symbol.term, reasons, () => visit(id), symbol.unreadable);
+  return entry(symbol.state, shortName(id), symbol.term, reasons, () => select(id, true), symbol.unreadable);
 }
 
 function render() {
@@ -229,7 +257,7 @@ function details(id) {
   for (let parent = symbol.parent; world.symbols[parent]; parent = world.symbols[parent].parent) {
     const at = parent;
     const link = element("span", "", world.symbols[at].name);
-    link.addEventListener("click", () => visit(at));
+    link.addEventListener("click", () => select(at, true));
     crumbs.unshift(link, " ", element("i", "", world.symbols[at].term), " › ");
   }
   const close = element("span", "close", "✕ back");
