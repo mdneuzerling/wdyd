@@ -48,6 +48,8 @@ def structure(root, paths):
             if module_id in by_id:  # a package: __init__.py is the directory's own code
                 by_id[module_id].update(
                     {key: module[key] for key in ("file", "spans", "hashes", "security")})
+                if not has_code((Path(root) / path).read_bytes()):
+                    by_id[module_id]["spans"] = []
             else:
                 symbols.append({**module, "parent": parent_dir(path, containers)})
             symbols += rest
@@ -131,6 +133,12 @@ def analyse_file(path, source, module_id, test):
     packages = {target.partition(".")[0] for target in imported.values()}
     packages -= sys.stdlib_module_names | {""}
     return symbols, tuple(sorted(packages)), None
+
+
+def has_code(source):
+    """Does a file do anything, beyond comments and a docstring?"""
+    body = tree_sitter.Parser(LANGUAGE).parse(source).root_node.named_children
+    return any(node.type != "comment" and not is_docstring(node) for node in body)
 
 
 def make_symbol(id, parent, kind, term, name, file=None, test=False):

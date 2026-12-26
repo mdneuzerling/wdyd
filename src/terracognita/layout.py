@@ -2,14 +2,19 @@
 
 Nothing is remembered between runs: the same code always gives the same globe.
 
+Each container that holds code, such as a module, is a continent. A container that only
+groups others has no land: it just decides which continents are neighbours. A continent or
+type with things inside it is exactly the sum of them, with no patch of its own.
+
 The planet is unrolled into an equal-area rectangle and cut in two, again and again, until
 each symbol has its own piece. Which side of a cut a symbol falls on depends only on its
 name. Where the cut runs depends on how much code is on each side. So the planet is always
 full, and a change to the code slides nearby borders a little without rearranging anything.
 A fixed warp bends the straight cuts into something like coastlines.
 
-Every H3 cell has at most one owner, every symbol has a city cell (a container's or type's
-is its capital), and continents never touch.
+Every H3 cell has at most one owner, always a symbol with nothing inside it. Every symbol
+has a city cell, which for a container or type is the one at its centre, and continents
+never touch.
 """
 
 import bisect
@@ -20,7 +25,7 @@ from dataclasses import dataclass
 
 import h3
 
-SEA = 0.03  # margin around each continent, as a share of the height of the rectangle
+SEA = 0.008  # margin around each continent, as a share of the height of the rectangle
 WARP = 0.07  # how far the warp bends a straight cut, in the same units
 ROOM = 4  # cells per symbol, at least; past that the grid gets finer
 # Changing resolution redraws every coast, so it should be rare: about 8,000 symbols.
@@ -31,50 +36,67 @@ MAX_LATITUDE, MAX_LONGITUDE = 80, 178  # keeps land off the poles and the date l
 @dataclass
 class Layout:
     resolution: int
-    owner: dict  # cell -> ID of the innermost symbol that owns it
+    owner: dict  # cell -> ID of the innermost symbol, one with nothing inside it
     capital: dict  # symbol ID -> its city cell
 
 
 def layout(symbols):
-    """`symbols` maps each ID to a mapping with a `parent` ID (or None)."""
-    children = {}
+    """`symbols` maps each ID to its `parent` ID (or None), `kind` and `spans`."""
+    groups, contents = {}, {}  # containers inside each, and everything else inside each
     for id, symbol in symbols.items():
-        children.setdefault(symbol["parent"], []).append(id)
+        within = groups if symbol["kind"] == "container" else contents
+        within.setdefault(symbol["parent"], []).append(id)
     weights = {}
 
     def weigh(id):
         """How many symbols there are here, counting this one."""
-        weights[id] = 1 + sum(weigh(child) for child in children.get(id, ()))
+        weights[id] = 1 + sum(weigh(child) for child in contents.get(id, ()))
         return weights[id]
 
-    top = children.get(None, [])
-    total = sum(weigh(id) for id in top)
+    def has_land(id):
+        return id not in groups or id in contents or bool(symbols[id]["spans"])
+
+    def gather(id):
+        """How much land a container and the containers inside it need."""
+        own = weigh(id) if has_land(id) else 0
+        grouped[id] = own + sum(gather(child) for child in groups.get(id, ()))
+        return grouped[id]
+
+    grouped = {}
+    top = groups.get(None, [])
+    total = sum(gather(id) for id in top)
     resolution = resolution_for(total)
     result = Layout(resolution, {}, {})
+    # A floor on size, so that a lone small module is still a place you can see.
+    least = min(total // 150, total // max(1, len(weights)))
+    boxes, continents = {}, {}
 
-    def keep(id, cells, box):
-        """The symbol's own land, with its city in the middle of it."""
-        result.owner.update(dict.fromkeys(cells, id))
-        centre = ((box[0] + box[1]) / 2, (box[2] + box[3]) / 2)
-        result.capital[id] = min(cells, key=lambda c: (math.dist(flat(c), centre), c))
+    def place(container, members, box, cells):
+        """Share a box among containers, keeping those grouped together side by side."""
+        shares = {id: max(grouped[id], least) for id in members}
+        if container is not None and has_land(container):
+            shares[container] = max(weights[container], least)  # the group's own code
+        for id, part_box, part in divide(shares, box, cells):
+            if id != container and id in groups:
+                place(id, groups[id], part_box, part)
+            else:
+                boxes[id] = ashore(part_box)
+                dry = [c for c in part if inside(flat(c), boxes[id])]
+                # A sliver may be too thin for a margin. Keeping its land matters more.
+                continents[id] = dry if len(dry) >= weights[id] else part
 
     def settle(id, box, cells):
-        # A symbol's own code counts as one more thing inside it.
-        items = {id: 1, **{c: weights[c] for c in children.get(id, ())}}
-        for item, part_box, part in divide(items, box, cells):
-            if item == id:
-                keep(id, part, part_box)
-            else:
-                settle(item, part_box, part)
+        centre = ((box[0] + box[1]) / 2, (box[2] + box[3]) / 2)
+        result.capital[id] = min(cells, key=lambda c: (math.dist(flat(c), centre), c))
+        inner = {c: weights[c] for c in contents.get(id, ())}
+        if not inner:
+            result.owner.update(dict.fromkeys(cells, id))
+            return
+        for item, part_box, part in divide(inner, box, cells):
+            settle(item, part_box, part)
 
     if top:
-        # A floor on size, so that a lone small module is still a place you can see.
-        least = min(total // 150, total // len(top))
-        boxes, continents = {}, {}
-        shares = {id: max(weights[id], least) for id in top}
-        for id, box, cells in divide(shares, GLOBE, land(resolution)):
-            boxes[id] = box = ashore(box)
-            continents[id] = [c for c in cells if inside(flat(c), box)]
+        place(None, top, GLOBE, land(resolution))
         for id, cells in separate(continents, weights).items():
             settle(id, boxes[id], cells)
     return result
@@ -90,7 +112,8 @@ def ashore(box):
 def divide(weights, box, cells, depth=0, bit=0):
     """Yield (ID, box, cells) for each ID, its share of the box in proportion to its weight.
 
-    IDs are split by one bit of their hash at a time, cutting across and then down.
+    IDs are split by one bit of their hash at a time, cutting across and then down. The
+    direction never depends on the sizes, so a change in size cannot flip it.
     """
     if len(weights) == 1:
         yield next(iter(weights)), box, cells
@@ -116,12 +139,17 @@ def divide(weights, box, cells, depth=0, bit=0):
 
 
 def separate(continents, weights):
-    """Take cells away until no continent touches another. The bigger one gives way."""
+    """Take cells away until no continent touches another. The bigger one gives way.
+
+    None is cut down below one cell per symbol, even if that leaves two touching.
+    """
     owner = {cell: id for id, cells in continents.items() for cell in cells}
+    left = {id: len(cells) for id, cells in continents.items()}
     for id in sorted(continents, key=lambda id: (-weights[id], id)):
         for cell in continents[id]:
-            if any(owner.get(n, id) != id for n in neighbours(cell)):
+            if left[id] > weights[id] and any(owner.get(n, id) != id for n in neighbours(cell)):
                 del owner[cell]
+                left[id] -= 1
     return {id: [c for c in cells if c in owner] for id, cells in continents.items()}
 
 
@@ -177,8 +205,7 @@ def inside(point, box):
 @functools.cache
 def usable(cell):
     latitude, longitude = h3.cell_to_latlng(cell)
-    return (abs(latitude) <= MAX_LATITUDE and abs(longitude) <= MAX_LONGITUDE
-            and not h3.is_pentagon(cell))
+    return abs(latitude) <= MAX_LATITUDE and abs(longitude) <= MAX_LONGITUDE
 
 
 @functools.cache

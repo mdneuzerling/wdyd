@@ -49,7 +49,7 @@ def compare(old, new, old_snapshot, new_snapshot):
                 reasons.append(f"New dependency: {name}")
         symbols[id] = {**symbol, "state": state, "reasons": reasons, "unreadable": unreadable}
 
-    removed = [{**s, "state": GREY, "reasons": [f"Removed {s['term']}"]}
+    removed = [{**s, "state": GREY, "reasons": ["Removed"]}
                for id, s in before.items() if id not in after and not s["test"]]
     count_descendants(symbols)
     return {"symbols": symbols, "removed": removed,

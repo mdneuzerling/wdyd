@@ -1,27 +1,50 @@
-"""Lines for changed symbols, and removed symbols that are still referenced."""
+"""The lines between symbols, and removed symbols that are still referenced."""
 
 from . import diff
 
 
 def trace(world):
-    """Return {lines, symbols, removed, files}: lines to draw and states to update."""
+    """Return every line to draw, and the states that references change."""
     symbols = world.diff["symbols"]
-    changed = [id for id, s in symbols.items()
-               if s["state"] != diff.GREY and not s["unreadable"] and world.baseline]
     referrers = referrers_of_removed(world)
-    found = world.ask(world.new, sorted(set(changed) | referrers.keys() & symbols.keys()
+    found = world.ask(world.new, sorted(symbols.keys() & new_ids(world)
                                         | referrers.keys() & new_ids(world)))
     mark_still_referenced(world, referrers, found)
-    wanted = set(changed)
-    lines = world.lines(e for e in found["edges"]
-                        if e["source"] in wanted or e["target"] in wanted)
+    changed = {id for id, s in symbols.items()
+               if s["state"] != diff.GREY and not s["unreadable"] and world.baseline}
+
+    def is_object(id):
+        return id in symbols and symbols[id]["kind"] != "container"
+
+    lines = [{**edge,
+              "changed": edge["source"] in changed or edge["target"] in changed,
+              "objects": is_object(edge["source"]) and is_object(edge["target"])}
+             for edge in found["edges"]]
     return {
-        "lines": lines,
+        "lines": world.lines(lines),
+        "modules": world.lines(between_modules(world, found["edges"])),
         "symbols": {id: {key: s[key] for key in ("state", "reasons", "inside")}
                     for id, s in symbols.items()},
         "removed": world.diff["removed"],
         "files": world.diff["files"],
     }
+
+
+def between_modules(world, edges):
+    """One line for each pair of containers where one imports from the other."""
+    symbols = world.diff["symbols"]
+
+    def container(id):
+        while id in symbols and symbols[id]["kind"] != "container":
+            id = symbols[id]["parent"]
+        return id
+
+    found = {}
+    for edge in edges:
+        a, b = container(edge["source"]), container(edge["target"])
+        if edge["kind"] == "imports" and a in symbols and b in symbols and a != b:
+            found[a, b] = {**edge, "source": a, "target": b}
+    return list(found.values())
 
 
 def new_ids(world):

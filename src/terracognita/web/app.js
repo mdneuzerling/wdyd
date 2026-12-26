@@ -14,7 +14,8 @@ applyTheme();
 
 let world, map;
 let selected = null;
-let changedLines = [];
+let lines = null; // between symbols, once traced
+let moduleLines = []; // between modules, always shown
 let status = "Tracing references…";
 
 map = createMap("map", theme(), (id) => select(id, false), selectable);
@@ -42,15 +43,16 @@ async function start() {
     }
     world.removed = traced.removed;
     world.files = traced.files;
-    changedLines = traced.lines;
+    lines = traced.lines;
+    moduleLines = traced.modules.map((line) => ({ ...line, module: true }));
     status = "";
   } catch (error) {
     status = `References could not be traced: ${error.message}`;
   }
   map.draw(world, selected);
-  if (selected) await select(selected, false);
+  if (selected) select(selected, false);
   else {
-    map.showLines(changedLines);
+    showLines();
     render();
   }
 }
@@ -73,10 +75,8 @@ function firstView() {
   return { center: first ? first.at : [0, 15], zoom };
 }
 
-let relationships = null;
-
-// Continents and regions are frames for other places. They can be selected only when
-// code of their own, such as an import, has something to report.
+// Continents are mostly frames for other places. They can be selected only when code of
+// their own, such as an import, has something to report.
 function selectable(id) {
   const symbol = world?.symbols[id];
   return Boolean(symbol) && (symbol.kind !== "container" || symbol.state !== "grey" || symbol.unreadable);
@@ -103,29 +103,35 @@ function remember(id) {
   sessionStorage.setItem(memory(), JSON.stringify(chain));
 }
 
-async function select(id, fly) {
+function select(id, fly) {
   selected = id;
   remember(id);
-  relationships = null;
   map.draw(world, selected);
-  map.showLines(selected ? [] : changedLines);
+  showLines();
   render();
-  if (!id) return;
-  if (fly) map.flyTo(world.symbols[id]);
-  try {
-    const { lines } = await get(`/api/references?world=${world.id}&focus=${encodeURIComponent(id)}`);
-    if (selected !== id) return;
-    // Lines that stay inside the selection would only be a tangle.
-    relationships = lines.filter((e) => partOf(e.source, id) !== partOf(e.target, id));
-    const ends = {};
-    for (const edge of relationships) {
-      for (const end of [edge.source, edge.target]) ends[end] = world.symbols[end];
-    }
-    map.showLines(relationships, true, ends);
-  } catch (error) {
-    status = error.message;
+  if (id && fly) map.flyTo(world.symbols[id]);
+}
+
+// The lines that join the selection to everything outside it.
+function relationships(id) {
+  return lines.filter((e) => partOf(e.source, id) !== partOf(e.target, id));
+}
+
+// Module lines always show. With nothing selected, so do the lines of changed code, and
+// the map adds the rest between objects as you zoom in. A selection shows only its own.
+function showLines() {
+  if (!selected || !lines) {
+    const objects = (lines ?? []).filter((e) => e.changed || e.objects)
+      .map((e) => ({ ...e, detail: !e.changed }));
+    map.showLines([...moduleLines, ...objects]);
+    return;
   }
-  render();
+  const own = relationships(selected);
+  const ends = {};
+  for (const end of own.flatMap((e) => [e.source, e.target])) {
+    if (!partOf(end, selected)) ends[end] = world.symbols[end]; // the selection is named already
+  }
+  map.showLines([...moduleLines, ...own.map((e) => ({ ...e, focused: true }))], ends);
 }
 
 function inside(id, ancestor) {
@@ -147,9 +153,10 @@ function badge(state, unreadable) {
   return element("span", `badge ${unreadable ? "unreadable" : state}`, unreadable ? "" : mark);
 }
 
-// A clickable line in a list: badge, name, and the reasons underneath.
-function entry(state, name, reasons, onClick, unreadable) {
+// A clickable line in a list: badge, name, what kind of thing it is, and the reasons.
+function entry(state, name, kind, reasons, onClick, unreadable) {
   const node = element("div", "entry", badge(state, unreadable), element("span", "name", name),
+    element("span", "kind", kind),
     ...reasons.map((reason) => element("span", "reason", reason)));
   if (onClick) node.addEventListener("click", onClick);
   return node;
@@ -164,7 +171,7 @@ const shortName = (id) => (world.symbols[id] ? id.split("/").pop() : id);
 
 function symbolEntry(id, reasons) {
   const symbol = world.symbols[id];
-  return entry(symbol.state, shortName(id), reasons, () => visit(id), symbol.unreadable);
+  return entry(symbol.state, shortName(id), symbol.term, reasons, () => visit(id), symbol.unreadable);
 }
 
 function render() {
@@ -193,11 +200,12 @@ function overview(symbols) {
       .map(([id, s]) => symbolEntry(id, s.reasons))),
     ...section("Removed", [...world.removed]
       .sort((a, b) => (b.state === "red") - (a.state === "red"))
-      .map((s) => entry(s.state, s.id.split("/").pop(), s.reasons, null))),
+      .map((s) => entry(s.state, s.id.split("/").pop(), s.term, s.reasons, null))),
     ...section("Not on the globe", world.files.map((file) => entry(
       file.state,
       file.path,
-      [[file.role, file.status, file.added === null ? "binary" : `+${file.added} −${file.deleted} lines`]
+      file.role,
+      [[file.status, file.added === null ? "binary" : `+${file.added} −${file.deleted} lines`]
         .join(" · "), ...file.reasons],
       null,
       file.problem))),
@@ -211,23 +219,24 @@ function details(id) {
     const at = parent;
     const link = element("span", "", world.symbols[at].name);
     link.addEventListener("click", () => visit(at));
-    crumbs.unshift(link, " › ");
+    crumbs.unshift(link, " ", element("i", "", world.symbols[at].term), " › ");
   }
   const close = element("span", "close", "✕ back");
   close.addEventListener("click", () => select(null, false));
-  const lines = relationships ?? [];
+  const own = lines ? relationships(id) : [];
   const relation = (end, edge) => symbolEntry(edge[end],
     [`${edge.kind} · ${edge.confidence} confidence · line ${edge.line}`]);
   const span = symbol.spans[0] ? `:${symbol.spans[0][0]}` : "";
   return [
-    element("h2", "", symbol.term, close),
+    element("h2", "", "Selected", close),
     element("p", "crumbs", ...crumbs),
-    entry(symbol.state, symbol.name, symbol.reasons, () => map.flyTo(symbol), symbol.unreadable),
+    entry(symbol.state, symbol.name, symbol.term, symbol.reasons, () => map.flyTo(symbol),
+      symbol.unreadable),
     element("p", "muted", symbol.file ? `${symbol.file}${span}` : "folder"),
-    ...(relationships === null ? [element("p", "muted", "Tracing relationships…")] : [
-      ...section("Refers to", lines.filter((e) => partOf(e.source, id))
+    ...(lines === null ? [] : [
+      ...section("Refers to", own.filter((e) => partOf(e.source, id))
         .map((e) => relation("target", e))),
-      ...section("Referred to by", lines.filter((e) => partOf(e.target, id))
+      ...section("Referred to by", own.filter((e) => partOf(e.target, id))
         .map((e) => relation("source", e))),
     ]),
   ];

@@ -22,15 +22,30 @@ def result(tree):
 
 
 def continent(tree, id):
-    while tree[id]["parent"]:
+    while tree[id]["kind"] != "container":
         id = tree[id]["parent"]
     return id
 
 
-def test_every_symbol_has_its_own_city(tree, result):
-    assert result.capital.keys() == tree.keys()
-    assert len(set(result.capital.values())) == len(tree)
-    assert all(result.owner[cell] == id for id, cell in result.capital.items())
+def has_land(tree):
+    """Everything except containers that only group other containers."""
+    groups = {s["parent"] for s in tree.values() if s["kind"] == "container"}
+    others = {s["parent"] for s in tree.values() if s["kind"] != "container"}
+    return {id for id, s in tree.items() if id not in groups or id in others or s["spans"]}
+
+
+def test_every_symbol_has_a_city_on_its_own_land(tree, result):
+    assert result.capital.keys() == has_land(tree)
+    for id, cell in result.capital.items():
+        owner = result.owner[cell]
+        while owner != id:  # the city of a module or class lies within something inside it
+            owner = tree[owner]["parent"]
+
+
+def test_modules_and_classes_are_the_sum_of_what_is_inside_them(tree, result):
+    holders = {s["parent"] for s in tree.values() if s["kind"] != "container"}
+    assert not holders & set(result.owner.values())
+    assert set(result.owner.values()) == has_land(tree) - holders
 
 
 def test_continents_never_touch(tree, result):
@@ -65,9 +80,9 @@ def test_land_fills_the_planet_however_little_code_there_is():
 
 def test_tiny_continents_beside_a_huge_one_all_get_land():
     tree = codebase()
-    tree |= {f"tiny{i}": {"parent": None} for i in range(60)}
+    tree |= {f"tiny{i}": {"parent": None, "kind": "container", "spans": []} for i in range(60)}
     result = layout(tree)
-    assert result.capital.keys() == tree.keys()
+    assert result.capital.keys() == has_land(tree)
 
 
 # Filling the planet means every addition takes a little room from everything else, so

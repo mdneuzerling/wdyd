@@ -34,10 +34,10 @@ class Application:
         self.world = world
         return world.payload()
 
-    def references(self, world_id, focus):
+    def references(self, world_id):
         if not self.world or self.world.id != world_id:
             return None
-        return self.world.references(focus)
+        return self.world.references()
 
     def close(self):
         if self.world:
@@ -68,7 +68,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if url.path == "/api/world":
                     return self.send_json(self.application.analyse())
                 if url.path == "/api/references":
-                    reply = self.application.references(int(query["world"]), query.get("focus"))
+                    reply = self.application.references(int(query["world"]))
                     if reply is None:
                         return self.send_json({"error": "The page is out of date. Reload it."},
                                               HTTPStatus.CONFLICT)

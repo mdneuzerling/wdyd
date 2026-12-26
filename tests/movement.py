@@ -16,17 +16,17 @@ WORDS = ("account agent audit batch billing cache client codec config cursor dep
          "window worker").split()
 
 
-def add(tree, parent, name, separator="/"):
+def add(tree, parent, name, separator="/", kind="callable", spans=((1, 2),)):
     id = f"{parent}{separator}{name}" if parent else name
-    tree[id] = {"parent": parent}
+    tree[id] = {"parent": parent, "kind": kind, "spans": list(spans)}
     return id
 
 
 def module(tree, package, name, classes, methods, functions):
     """Add a module holding classes with methods, and free functions."""
-    path = add(tree, package, f"{name}.src")
+    path = add(tree, package, f"{name}.src", kind="container")
     for c in range(classes):
-        cls = add(tree, path, f"Class{c}", "::")
+        cls = add(tree, path, f"Class{c}", "::", kind="type")
         for m in range(methods):
             add(tree, cls, f"method{m}", ".")
     for f in range(functions):
@@ -38,8 +38,9 @@ def codebase(symbols=1000, seed=1):
     """Six packages of subpackages, modules, classes and functions."""
     rng = random.Random(seed)
     tree = {}
-    packages = [add(tree, None, name) for name in ("api", "core", "store", "web", "jobs", "tools")]
-    packages += [add(tree, rng.choice(packages), rng.choice(WORDS) + str(i)) for i in range(14)]
+    packages = [add(tree, None, name, kind="container", spans=()) for name in ("api", "core", "store", "web", "jobs", "tools")]
+    packages += [add(tree, rng.choice(packages), rng.choice(WORDS) + str(i), kind="container",
+                     spans=()) for i in range(14)]
     i = 0
     while len(tree) < symbols:
         module(tree, rng.choice(packages), f"{rng.choice(WORDS)}{i}",

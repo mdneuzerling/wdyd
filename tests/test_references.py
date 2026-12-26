@@ -42,11 +42,17 @@ def test_lines_for_changed_symbols(trace):
         result["lines"])
 
 
-def test_lines_for_a_focused_symbol(trace):
-    world, result = trace({})
-    assert result["lines"] == []
-    lines = world.references("shop/cart.py::Cart")["lines"]
-    assert ("shop/cart.py::Cart.cost", "shop/prices.py::total", "calls", "high") in edges(lines)
+def test_lines_between_unchanged_objects_are_sent_too(trace):
+    _, result = trace({})
+    [line] = [e for e in result["lines"] if e["source"] == "shop/cart.py::Cart.cost"]
+    assert (line["changed"], line["objects"]) == (False, True)
+
+
+def test_one_line_between_modules_that_depend_on_each_other(trace):
+    _, result = trace({"other/__init__.py": "",
+                       "other/use.py": "from shop.prices import tax, total\n"})
+    assert {(e["source"], e["target"]) for e in result["modules"]} == {
+        ("shop/cart.py", "shop/prices.py"), ("other/use.py", "shop/prices.py")}
 
 
 def test_removed_but_still_referenced(trace):
@@ -80,5 +86,4 @@ def test_compiled_code_in_the_repository_is_never_run(trace, tmp_path):
     source.write_text(f"open({str(marker)!r}, 'w').close()\ndef go(): pass\n")
     py_compile.compile(str(source), cfile=str(tmp_path / "repo" / "trap.pyc"))
     world, _ = trace({"shop/use.py": "import trap\n\n\ndef f():\n    return trap.go()\n"})
-    world.references("shop/use.py::f")
     assert not marker.exists()

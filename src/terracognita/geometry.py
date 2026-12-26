@@ -10,7 +10,10 @@ WOBBLE = 0.22  # how far a corner may move, as a share of a cell edge
 
 
 def draw(layout, symbols):
-    """Return (cells, borders, places). `places` maps a symbol ID to how to show it."""
+    """Return (cells, borders, outlines, places). `places` maps a symbol ID to how to show it.
+
+    A symbol with things inside it owns no cell, so it gets an outline to show its state.
+    """
     chains = {}
 
     def chain(id):
@@ -35,8 +38,13 @@ def draw(layout, symbols):
         for ancestor in chain(id):
             territory[ancestor].append(cell)
 
-    lines = {}
+    hollow = set(layout.capital) - set(layout.owner.values())
+    lines, outlines = {}, {}
     for (a, b), owners in edges.items():
+        around = [set(chain(id)) for id in owners]
+        border = around[0] ^ around[1] if len(around) == 2 else around[0]  # or a coast
+        for id in hollow & border:
+            outlines.setdefault(id, []).append([corners[a], corners[b]])
         level = border_level(owners, chain, symbols)
         if level:
             lines.setdefault(level, []).append([corners[a], corners[b]])
@@ -49,15 +57,18 @@ def draw(layout, symbols):
             continue
         inside = territory[id]
         places[id] = {"place": place(symbol, symbols), "size": len(inside),
+                      "hollow": id in hollow,
                       "at": point(layout.capital[id]), "label": point(middle(inside))}
-    return collection(cells), collection(borders), places
+    outlines = [feature("MultiLineString", segments, id=id)
+                for id, segments in sorted(outlines.items())]
+    return collection(cells), collection(borders), collection(outlines), places
 
 
 def place(symbol, symbols):
     """What this symbol is called on the map."""
     parent = symbols.get(symbol["parent"])
     if symbol["kind"] == "container":
-        return "region" if parent else "continent"
+        return "continent"
     if symbol["kind"] == "type":
         return "country"
     return "city" if parent and parent["kind"] == "type" else "city-state"
@@ -74,8 +85,6 @@ def border_level(owners, chain, symbols):
     while depth < min(len(a), len(b)) and a[depth] == b[depth]:
         depth += 1
     parted = [symbols[c[depth]]["kind"] for c in (a, b) if len(c) > depth]
-    if "container" in parted:
-        return "region"
     return "country" if "type" in parted else "city"
 
 

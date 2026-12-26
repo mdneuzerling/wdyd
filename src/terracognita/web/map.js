@@ -2,12 +2,16 @@
 import * as maplibregl from "./vendor/maplibre-gl.mjs";
 
 const FONT = ["system-ui", "sans-serif"];
+// MapLibre reads the style from the first name. No font is called this, so the text falls
+// through to the system font, slanted.
+const ITALIC = ["any-italic", "system-ui", "sans-serif"];
 const STATES = ["grey", "orange", "red", "blue", "purple"];
 // Zoom at which each kind of place gets its name.
-const TIERS = { continent: 0, region: 2.6, country: 3.6, "city-state": 3.6, city: 4.8 };
-const MARKS = { red: "▲", orange: "●" };
+const TIERS = { continent: 0, country: 2.7, "city-state": 2.7, city: 4.2 };
+const DETAIL_ZOOM = 4.5;
+const MODULE_NAME_MAX_ZOOM = 5.2; // beyond this you are inside a module, among its objects
 const CONFIDENCE = { high: [1, 0], medium: [4, 2], low: [1, 2] };
-const BORDERS = { coast: 1, region: 1.4, country: 0.9, city: 0.5 };
+const BORDERS = { coast: 1, country: 1.3, city: 0.8 };
 const EMPTY = { type: "FeatureCollection", features: [] };
 
 export function createMap(container, theme, onPick, selectable) {
@@ -18,8 +22,12 @@ export function createMap(container, theme, onPick, selectable) {
   });
   map.touchZoomRotate.disableRotation();
   const ready = new Promise((resolve) => map.once("load", resolve));
+  // A name comes first: it is the way to pick something that is made of other things.
+  const names = Object.keys(TIERS).map((place) => `name-${place}`);
   map.on("click", (event) => {
-    const [hit] = map.queryRenderedFeatures(event.point, { layers: ["cells"] });
+    const [name] = map.queryRenderedFeatures(event.point, { layers: names });
+    const [cell] = map.queryRenderedFeatures(event.point, { layers: ["cells"] });
+    const hit = name && selectable(name.properties.id) ? name : cell;
     const id = hit?.properties.id;
     onPick(id && selectable(id) ? id : null);
   });
@@ -30,28 +38,31 @@ export function createMap(container, theme, onPick, selectable) {
   map.on("mouseleave", "cells", () => (map.getCanvas().style.cursor = ""));
 
   let current = theme;
-  const addHatch = () => {
-    if (map.hasImage("hatch")) map.removeImage("hatch");
+  const addImages = () => {
+    for (const id of ["hatch", "oval"]) if (map.hasImage(id)) map.removeImage(id);
     map.addImage("hatch", hatch(current.hatch));
+    map.addImage("oval", ...oval(current));
   };
-  ready.then(addHatch);
+  ready.then(addImages);
 
   return {
     ready,
     setTheme(next) {
       current = next;
       for (const layer of style(next).layers) {
+        if (layer.layout?.["text-field"]) {  // names carry a colour of their own
+          map.setLayoutProperty(layer.id, "text-field", layer.layout["text-field"]);
+        }
         for (const [name, value] of Object.entries(layer.paint ?? {})) {
           map.setPaintProperty(layer.id, name, value);
         }
       }
-      addHatch();
+      addImages();
     },
     draw(world, selected) {
       const { symbols } = world;
-      // A selected type covers everything inside it. A container covers only its own land.
-      const deep = symbols[selected]?.kind !== "container";
-      const within = (id) => id === selected || (deep && id !== null && within(symbols[id]?.parent ?? null));
+      // The selection covers everything inside it.
+      const within = (id) => id === selected || (id !== null && within(symbols[id]?.parent ?? null));
       const cells = world.cells.features.map((cell) => {
         const { id } = cell.properties;
         const { state, unreadable } = symbols[id];
@@ -60,25 +71,36 @@ export function createMap(container, theme, onPick, selectable) {
       });
       map.getSource("cells").setData({ type: "FeatureCollection", features: cells });
       map.getSource("borders").setData(world.borders);
+      map.getSource("outlines").setData({
+        type: "FeatureCollection",
+        features: world.outlines.features
+          .map((f) => ({ ...f, properties: { id: f.properties.id, state: symbols[f.properties.id].state } }))
+          .filter((f) => f.properties.state !== "grey"),
+      });
       map.getSource("names").setData(points(symbols, (id, s) => ({
-        at: s.label, properties: { text: title(s), place: s.place, rank: -s.size },
+        at: s.label,
+        properties: { name: s.name, term: s.state === "orange" ? `${s.term} · changed` : s.term,
+                      counts: counts(s), place: s.place, rank: -s.size },
       })));
-      map.getSource("marks").setData(points(symbols, (id, s) => MARKS[s.state] && {
-        at: s.at, properties: { text: MARKS[s.state], state: s.state },
+      // Urgent places get a shape as well as a colour. Changed ones say so under their name.
+      map.getSource("marks").setData(points(symbols, (id, s) => s.state === "red" && {
+        at: s.at, properties: { hollow: s.hollow },
       }));
     },
     // Each line runs from the code that refers to the code referred to. Focused lines,
     // those of a selected place, also get arrows and the names of the places they reach.
-    showLines(lines, focused = false, ends = {}) {
+    showLines(lines, ends = {}) {
       map.getSource("lines").setData({
         type: "FeatureCollection",
         features: lines.map((line) => ({
-          type: "Feature", properties: { confidence: line.confidence, focused },
+          type: "Feature",
+          properties: { confidence: line.confidence, focused: Boolean(line.focused),
+                        module: Boolean(line.module), detail: Boolean(line.detail) },
           geometry: { type: "LineString", coordinates: line.path },
         })),
       });
       map.getSource("ends").setData(points(ends, (id, s) => ({
-        at: s.at, properties: { text: s.name },
+        at: s.at, properties: { name: s.name, term: s.term },
       })));
     },
     flyTo(symbol) {
@@ -91,10 +113,20 @@ export function createMap(container, theme, onPick, selectable) {
   };
 }
 
-function title(symbol) {
+function counts(symbol) {
   const { red, orange } = symbol.inside;
-  const counts = [red && `▲${red}`, orange && `●${orange}`].filter(Boolean).join(" ");
-  return counts ? `${symbol.name}\n${counts}` : symbol.name;
+  const found = [red && `▲${red}`, orange && `●${orange}`].filter(Boolean).join(" ");
+  return found && `\n${found}`;
+}
+
+// The name, then quietly underneath it what kind of thing it names.
+function named(theme) {
+  return ["format",
+    ["get", "name"], {},
+    "\n", {},
+    ["get", "term"], { "text-font": ["literal", ITALIC], "text-color": theme.labelMuted,
+                       "font-scale": 0.85 },
+    ["coalesce", ["get", "counts"], ""], {}];
 }
 
 function points(symbols, describe) {
@@ -126,6 +158,25 @@ function hatch(colour) {
   return context.getImageData(0, 0, size, size);
 }
 
+// The shape behind a module's name, so that it cannot be taken for an object's. Returns
+// the image and how it stretches: the ends stay round and the middle grows with the text.
+function oval(theme) {
+  const [width, height, radius] = [96, 72, 34];
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  const context = canvas.getContext("2d");
+  context.beginPath();
+  context.roundRect(2, 2, width - 4, height - 4, radius);
+  context.fillStyle = theme.moduleName;
+  context.fill();
+  context.strokeStyle = theme.moduleNameEdge;
+  context.lineWidth = 3;
+  context.stroke();
+  return [context.getImageData(0, 0, width, height), {
+    pixelRatio: 2, stretchX: [[radius + 2, width - radius - 2]], stretchY: [[35, 37]],
+    content: [14, 8, width - 14, height - 8],
+  }];
+}
+
 function style(theme) {
   const source = { type: "geojson", data: EMPTY };
   const state = ["match", ["get", "state"], ...STATES.flatMap((s) => [s, theme[s]]), theme.land];
@@ -133,7 +184,7 @@ function style(theme) {
   return {
     version: 8,
     projection: { type: "globe" },
-    sources: { cells: source, borders: source, lines: source, marks: source, names: source,
+    sources: { cells: source, borders: source, outlines: source, lines: source, marks: source, names: source,
                ends: source },
     layers: [
       { id: "ocean", type: "background", paint: { "background-color": theme.ocean } },
@@ -142,22 +193,30 @@ function style(theme) {
       { id: "unreadable", type: "fill", source: "cells", filter: ["==", ["get", "unreadable"], true],
         paint: { "fill-pattern": "hatch" } },
       { id: "selected", type: "fill", source: "cells", filter: ["==", ["get", "selected"], true],
-        paint: { "fill-color": theme.selected, "fill-opacity": 0.18 } },
-      ...["city", "country", "region", "coast"].map((level) => ({
+        paint: { "fill-color": theme.selected, "fill-opacity": 0.18,
+                 "fill-antialias": false } },
+      ...["city", "country", "coast"].map((level) => ({
         id: `border-${level}`, type: "line", source: "borders",
-        minzoom: level === "city" ? 4 : 0,
+        minzoom: level === "city" ? 2.2 : 0,
         filter: ["==", ["get", "level"], level],
         paint: {
           "line-color": theme[level === "coast" ? "coast" : `${level}Border`],
           "line-width": BORDERS[level],
         },
       })),
+      // A change to a module or class itself, not to anything inside it.
+      { id: "outlines", type: "line", source: "outlines",
+        paint: { "line-color": state, "line-width": 3 } },
       ...Object.entries(CONFIDENCE).map(([confidence, dashes]) => ({
         id: `lines-${confidence}`, type: "line", source: "lines",
         filter: ["==", ["get", "confidence"], confidence],
         paint: { "line-color": theme.line,
-                 "line-width": ["case", ["get", "focused"], 2.2, 1],
-                 "line-opacity": ["case", ["get", "focused"], 1, 0.35],
+                 "line-width": ["case", ["get", "focused"], 2.2, ["get", "module"], 1.4, 1],
+                 // Lines between objects that have not changed wait until you zoom in.
+                 "line-opacity": ["step", ["zoom"],
+                   ["case", ["get", "focused"], 1, ["get", "module"], 0.55, ["get", "detail"], 0, 0.3],
+                   DETAIL_ZOOM,
+                   ["case", ["get", "focused"], 1, ["get", "module"], 0.55, 0.3]],
                  "line-dasharray": dashes },
       })),
       { id: "arrows", type: "symbol", source: "lines", filter: ["==", ["get", "focused"], true],
@@ -168,30 +227,34 @@ function style(theme) {
         },
         paint: { "text-color": theme.line, "text-halo-color": theme.labelHalo,
                  "text-halo-width": 1 } },
-      ...["orange", "red"].map((mark) => ({
-        id: `mark-${mark}`, type: "symbol", source: "marks",
-        filter: ["==", ["get", "state"], mark],
+      { id: "urgent", type: "symbol", source: "marks",
         layout: {
-          "text-field": ["get", "text"], "text-font": FONT,
+          "text-field": "▲", "text-font": FONT,
           "text-size": ["interpolate", ["linear"], ["zoom"], 2, 7, 6, 20],
-          // Every urgent mark is shown. Changed ones thin out rather than hide the land.
-          "text-allow-overlap": mark === "red", "text-ignore-placement": mark === "red",
+          "text-allow-overlap": true, "text-ignore-placement": true,
         },
-        paint: { "text-color": theme[mark === "red" ? "mark" : "markOnOrange"] },
-      })),
+        // Over red land the mark contrasts with it. Over other land it takes the red.
+        paint: {
+          "text-color": ["case", ["get", "hollow"], theme.red, theme.mark],
+          "text-halo-color": theme.labelHalo,
+          "text-halo-width": ["case", ["get", "hollow"], 2, 0],
+        } },
       // Later layers are placed first, so bigger kinds of place win a collision.
       ...Object.entries(TIERS).reverse().map(([place, minzoom]) => ({
         id: `name-${place}`, type: "symbol", source: "names", minzoom,
+        maxzoom: place === "continent" ? MODULE_NAME_MAX_ZOOM : 24,
         filter: ["==", ["get", "place"], place],
         layout: {
-          "text-field": ["get", "text"], "text-font": FONT,
-          "text-size": place === "continent" ? 16 : place === "region" ? 13 : 12,
+          "text-field": named(theme), "text-font": FONT,
+          "text-size": place === "continent" ? 15 : 12,
           "symbol-sort-key": ["get", "rank"], "text-offset": [0, 1], "text-anchor": "top",
+          ...(place === "continent" && { "icon-image": "oval", "icon-text-fit": "both",
+                                         "icon-text-fit-padding": [2, 6, 2, 6] }),
         },
         paint: text,
       })),
       { id: "ends", type: "symbol", source: "ends",
-        layout: { "text-field": ["get", "text"], "text-font": FONT, "text-size": 13,
+        layout: { "text-field": named(theme), "text-font": FONT, "text-size": 13,
                   "text-offset": [0, 0.8], "text-anchor": "top" },
         paint: text },
     ],

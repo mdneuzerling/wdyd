@@ -4,10 +4,17 @@ body { font: 13px/1.45 system-ui, sans-serif; background: var(--page); overflow:
 /* Only what is near the centre is in view. The rest fades, whatever its state. */
 #haze {
   position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(circle closest-side,
-    transparent 45%,
-    color-mix(in srgb, var(--haze) 60%, transparent) 80%,
-    color-mix(in srgb, var(--haze) 94%, transparent) 115%);
+  /* Many small steps, so that the fade has no visible edge. */
+  background: radial-gradient(circle farthest-corner,
+    transparent 34%,
+    color-mix(in srgb, var(--haze) 4%, transparent) 42%,
+    color-mix(in srgb, var(--haze) 12%, transparent) 50%,
+    color-mix(in srgb, var(--haze) 24%, transparent) 58%,
+    color-mix(in srgb, var(--haze) 40%, transparent) 66%,
+    color-mix(in srgb, var(--haze) 58%, transparent) 74%,
+    color-mix(in srgb, var(--haze) 74%, transparent) 82%,
+    color-mix(in srgb, var(--haze) 86%, transparent) 90%,
+    color-mix(in srgb, var(--haze) 94%, transparent) 100%);
 }
 #panel {
   position: absolute; top: 12px; left: 12px; width: 300px; max-height: calc(100% - 24px);
@@ -26,6 +33,7 @@ p { margin: 2px 0; }
 .entry { position: relative; margin: 4px 0; padding-left: 20px; cursor: pointer; overflow-wrap: anywhere; }
 .entry:hover .name { text-decoration: underline; }
 .entry > .badge { position: absolute; left: 0; top: 2px; }
+.kind { display: block; font-style: italic; color: var(--panelMuted); }
 .reason { display: block; color: var(--panelMuted); }
 .badge {
   display: inline-block; width: 14px; height: 14px; margin-right: 6px; border-radius: 3px;
