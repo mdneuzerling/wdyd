@@ -1,5 +1,6 @@
 """Accepting code and requesting changes, up to what the agent is told."""
 
+import subprocess
 import threading
 from types import SimpleNamespace
 
@@ -92,15 +93,14 @@ def test_submit(look):
     ask_for(look, world, HELPER, "Not this one")
     unwanted = review.show(look.repo, world)["requests"][1]["id"]
     review.remove(look.repo, unwanted)
-    review.accept(look.repo, world, [STORE])
     assert messages.everything(look.repo) == []  # nothing goes until it is submitted
 
     review.submit(look.repo, world)
     shown = review.show(look.repo, world)
-    assert shown == {"marks": {STORE: "accepted", SAVE: "sent"}, "accepted": 0, "requests": []}
+    assert shown == {"marks": {SAVE: "sent"}, "requests": []}
     text = messages.deliver(look.repo)
-    for part in ("Review 1", f"1. {SAVE}", "+ return 1", "Rename it", f"- {STORE}",
-                 "Make the changes", "--no-open --highlights FILE", "not permission to commit"):
+    for part in ("Review 1", f"1. {SAVE}", "+ return 1", "Rename it",
+                 "Make the changes", "--no-open --highlights FILE"):
         assert part in text
     assert "Not this one" not in text and "For each question" not in text
 
@@ -110,36 +110,50 @@ def test_submit(look):
     messages.answer(look.repo, 1, "I left it")
     assert marks(look, world)[SAVE] == "answered"  # and unchanged, so the reader can see that
     review.undo(look.repo, [SAVE])
-    assert marks(look, world) == {STORE: "accepted", HELPER: "requested"}
+    assert marks(look, world) == {HELPER: "requested"}
 
 
-def test_submit_with_no_changes(look):
+def test_the_agent_is_not_told_what_the_reader_is_done_with(look):
     world = look()
+    review.accept(look.repo, world, [STORE])
     with pytest.raises(ValueError, match="nothing to submit"):
         review.submit(look.repo, world)
-    review.accept(look.repo, world, [SAVE])
+    ask_for(look, world, SAVE)
     review.submit(look.repo, world)
     text = messages.deliver(look.repo)
-    assert "requested no changes" in text and "not permission to commit" in text
-    assert "Make the changes" not in text
-    messages.answer(look.repo, 1, "Thanks")
-    with pytest.raises(ValueError, match="nothing to submit"):
-        review.submit(look.repo, world)
+    assert SAVE in text and "accept" not in text.lower()
+    assert marks(look, world) == {STORE: "accepted", SAVE: "sent"}
 
 
 def test_a_withdrawn_review_goes_back_to_the_log(look):
     world = look()
     ask_for(look, world, SAVE)
-    review.accept(look.repo, world, [HELPER])
     review.submit(look.repo, world)
     review.withdraw(look.repo, 1)
     assert messages.deliver(look.repo) is None
-    shown = review.show(look.repo, world)
-    assert shown["accepted"] == 1 and len(shown["requests"]) == 1
+    assert len(review.show(look.repo, world)["requests"]) == 1
     review.submit(look.repo, world)
     messages.answer(look.repo, 2, "Done")
     review.withdraw(look.repo, 2)  # closing the answer does not send it all again
     assert review.show(look.repo, world)["requests"] == []
+
+
+def test_a_commit_clears_a_finished_review(look):
+    world = look()
+    ask_for(look, world, SAVE)
+    review.submit(look.repo, world)
+    messages.answer(look.repo, 1, "Done")
+    ask_for(look, world, HELPER, "Not sent yet")
+    messages.ask(look.repo, world.compared, SAVE, "", "", "Still open?")
+    review.clear(look.repo, world)
+    assert [m["id"] for m in messages.everything(look.repo)] == [1, 2]
+    subprocess.run(["git", "-C", str(look.repo), "-c", "user.name=t", "-c",
+                    "user.email=t@example.invalid", "commit", "-qam", "x"], check=True)
+    world = look()
+    review.clear(look.repo, world)
+    assert [m["text"] for m in messages.everything(look.repo)] == ["Still open?"]
+    with review.opened(look.repo) as kept:
+        assert [r["text"] for r in kept["requests"]] == ["Not sent yet"]
 
 
 def test_the_same_revisions_are_compared_afterwards(look):

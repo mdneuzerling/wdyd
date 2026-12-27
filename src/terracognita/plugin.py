@@ -4,13 +4,14 @@ import json
 import subprocess
 import sys
 import tempfile
+from importlib import import_module
+from importlib.util import find_spec
 from pathlib import Path
 
 import fastjsonschema
 
 # The one place the core names the plugins. -P keeps the current directory off the import path.
-COMMANDS = [[sys.executable, "-P", "-m", f"terracognita_{language}"]
-            for language in ("python", "javascript", "r")]
+PACKAGES = ["terracognita_python", "terracognita_javascript", "terracognita_r"]
 
 SCHEMA = json.loads(Path(__file__).with_name("schema.json").read_text())
 VALIDATORS = {
@@ -22,6 +23,13 @@ VALIDATORS = {
 
 class PluginError(Exception):
     pass
+
+
+def commands():
+    """How to run each plugin. One whose package `NEEDS` something not installed is left out."""
+    needs = {package: getattr(import_module(package), "NEEDS", None) for package in PACKAGES}
+    return [[sys.executable, "-P", "-m", package] for package, needed in needs.items()
+            if not needed or find_spec(needed)]
 
 
 class Plugin:
@@ -72,7 +80,7 @@ class Plugins:
     """
 
     def __init__(self):
-        self.plugins = [Plugin(command) for command in COMMANDS]
+        self.plugins = [Plugin(command) for command in commands()]
         self.languages = []
 
     def request(self, op, **arguments):

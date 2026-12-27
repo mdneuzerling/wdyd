@@ -6,16 +6,23 @@ the repository or runs its code, and it works offline.
 
 ![A changed function selected on the globe, with what it refers to listed on the left and its diff open in a window with buttons to ask, request a change or accept](docs/images/screenshot1.webp)
 
-It reads Python, JavaScript (`.js`, `.mjs`, `.cjs`) and R (`.R`), each as its own set of
-continents. Looking at R code does not need R.
+It reads Python, JavaScript (`.js`, `.mjs`, `.cjs`) and, as an optional extra, R (`.R`), each as
+its own set of continents.
 Other files that change are listed beside the globe.
 
 ## Install
 
-Needs Python 3.11 or later, Git and a C compiler (installing builds the R grammar from GitHub). It is developed on macOS; Windows has not been tested yet. From a clone of this repository:
+Needs Python 3.11 or later and Git. It is developed on macOS; Windows has not been tested yet. From a clone of this repository:
 
 ```
 pip3 install -e .
+```
+
+For R support, use this instead. It builds a parser from GitHub, so it needs a C compiler, but not
+R itself:
+
+```
+pip3 install -e '.[r]'
 ```
 
 ## Use
@@ -93,15 +100,17 @@ and any lines you select are quoted. The answer appears in the same window.
 
 The agent has to be listening. `--highlights` tells it how; otherwise ask it to run
 `terracognita wait .` in the background. Questions asked before then are kept until it does.
+Answers are cleared once you commit.
 What you ask, and the lines you quote, go to your agent and so to whoever runs its model.
 
 ### Reviewing
 
 Accept code as it is, or request a change, from the side bar or a code window. Either turns it
-blue. Accepting a module or class accepts every change inside it.
+blue. Accepting a module or class accepts every change inside it. It is only a note to yourself
+that you are done with something: the changes are already in, and your agent is not told.
 
 Requests gather in a log at the bottom right, and nothing is sent until you press Submit. Your
-agent then gets all of them at once, and a list of what you accepted. When it replies, reload
+agent then gets all of them at once. When it replies, reload
 the page to see the new code.
 
 Blue lasts only while the code stays as it was when you decided, whoever changes it. If the

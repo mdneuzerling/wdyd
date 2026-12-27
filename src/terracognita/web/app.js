@@ -21,6 +21,8 @@ applyTheme();
 
 let world, map;
 const agent = createAgent();
+const unreachable = document.querySelector("#unreachable");
+agent.watch(unreachable, () => (unreachable.hidden = agent.reachable));
 const windows = createWindows(document.body, (id, name) => openSource("id", id, name),
   (about, { term, path, rows }, code) =>
     createFoot(agent, about, where(term, path), code, rows, () => changesIn(about)));
@@ -43,7 +45,7 @@ async function start() {
   Object.assign(icons, world.icons);
   await map.ready;
   await map.setIcons(icons);
-  agent.world = world.id;
+  Object.assign(agent, { world: world.id, compared: [world.from, world.to] });
   await agent.refresh();
   mark();
   agent.watch(panel, () => { // before any window, as they show what this works out

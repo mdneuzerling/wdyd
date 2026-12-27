@@ -2,7 +2,8 @@
 
 Each decision remembers the code it was about, as a fingerprint. Once that code is different
 the decision no longer counts, whoever changed it. Requests gather here until they are
-submitted, when they go to the agent as one message.
+submitted, when they go to the agent as one message. Accepting is only the reader's own note,
+and is never sent: the changes are already in, so there is nothing for an agent to do.
 """
 
 import textwrap
@@ -18,7 +19,7 @@ def opened(repo):
 def accept(repo, world, ids):
     codes = {id: world.fingerprint(id) for id in ids}
     with opened(repo) as review:
-        review["accepted"] |= {id: {"code": code, "sent": False} for id, code in codes.items()}
+        review["accepted"] |= codes
 
 
 def undo(repo, ids):
@@ -46,46 +47,45 @@ def remove(repo, id):
 
 
 def submit(repo, world):
-    """Send the agent every change in the log, and what has been accepted."""
+    """Send the agent every change in the log."""
     with opened(repo) as review:
         requests = [r for r in review["requests"] if r["sent"] is None]
-        accepted = current(review, world)
         if still_open(repo):
             raise ValueError("The agent has not finished with the last review.")
-        if not requests and all(a["sent"] for a in accepted.values()):
+        if not requests:
             raise ValueError("There is nothing to submit.")
-        sent = messages.send_review(repo, describe(requests, sorted(accepted)), bool(requests))
-        for item in [*requests, *accepted.values()]:
-            item["sent"] = sent["id"]
+        sent = messages.send_review(repo, world.compared, describe(requests))
+        for r in requests:
+            r["sent"] = sent["id"]
 
 
 def withdraw(repo, id):
     """Take back a message. What was in a review goes back to the log."""
     with opened(repo) as review:
         if messages.withdraw(repo, id):
-            for item in review["requests"]:
-                item["sent"] = None if item["sent"] == id else item["sent"]
-            for item in review["accepted"].values():
-                item["sent"] = False if item["sent"] == id else item["sent"]
+            for r in review["requests"]:
+                r["sent"] = None if r["sent"] == id else r["sent"]
+
+
+def clear(repo, world):
+    """Drop old messages, and requests that were part of them."""
+    messages.clear(repo, world.compared)
+    left = {m["id"] for m in messages.everything(repo)}
+    with opened(repo) as review:
+        review["requests"] = [r for r in review["requests"] if r["sent"] is None or r["sent"] in left]
 
 
 def show(repo, world):
     """What the page needs: the log, and the decisions that still count, as {ID: mark}."""
     open_ids = still_open(repo)
     with opened(repo) as review:
-        accepted = current(review, world)
-        marks = dict.fromkeys(accepted, "accepted")
+        marks = {id: "accepted" for id, code in review["accepted"].items()
+                 if code == fingerprint(world, id)}
         for r in review["requests"]:
             if r["code"] == fingerprint(world, r["about"], inside=True):
                 marks[r["about"]] = ("requested" if r["sent"] is None else
                                      "sent" if r["sent"] in open_ids else "answered")
-        return {"marks": marks, "accepted": sum(not a["sent"] for a in accepted.values()),
-                "requests": [r for r in review["requests"] if r["sent"] is None]}
-
-
-def current(review, world):
-    """What was accepted and has not changed since."""
-    return {id: a for id, a in review["accepted"].items() if a["code"] == fingerprint(world, id)}
+        return {"marks": marks, "requests": [r for r in review["requests"] if r["sent"] is None]}
 
 
 def fingerprint(world, id, inside=False):
@@ -99,14 +99,11 @@ def still_open(repo):
     return {m["id"] for m in messages.unanswered(messages.everything(repo))}
 
 
-def describe(requests, accepted):
+def describe(requests):
     """The review, as the agent will read it."""
-    parts = ["They requested these changes:"] if requests else ["They requested no changes."]
+    parts = ["They requested these changes:"]
     for number, r in enumerate(requests, 1):
         parts.append(f"{number}. {r['about']}\n({r['where']})")
         parts += messages.quoted(r)
         parts.append(textwrap.indent(r["text"], "   "))
-    if accepted:
-        parts.append("They accepted these as they are:\n"
-                     + "\n".join(f"- {id}" for id in accepted))
     return "\n\n".join(parts)

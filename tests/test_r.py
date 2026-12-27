@@ -1,6 +1,9 @@
 import pytest
 
+from terracognita import plugin as plugins
 from terracognita.world import World
+
+pytest.importorskip("tree_sitter_r")  # an optional extra
 
 FILES = {
     "DESCRIPTION": "Package: shop\nVersion: 1.0\nImports:\n    jsonlite (>= 1.0)\n",
@@ -111,3 +114,15 @@ def test_links(world):
     result = world().source("R/cart.R::cost")
     assert {part[2] for r in result["rows"] for part in r["parts"] if len(part) == 3} == {
         "R/prices.R::show", "R/prices.R::Till", "R/prices.R::total"}
+
+
+def test_r_is_left_out_if_not_installed(repo, monkeypatch):
+    monkeypatch.setattr(plugins, "find_spec", lambda name: None)
+    repo.commit(FILES)
+    repo.write({"R/prices.R": PRICES + "\nmore <- 1\n", "tool.py": "def total(x):\n    return -x\n"})
+    with plugins.Plugins() as without:
+        world = World(1, repo.path, without)
+        world.close()
+    assert {s["language"] for s in world.diff["symbols"].values()} == {"python"}
+    changed, = world.diff["files"]
+    assert (changed["path"], changed["role"]) == ("R/prices.R", "unsupported")

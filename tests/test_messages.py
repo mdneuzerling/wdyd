@@ -14,6 +14,8 @@ import pytest
 from terracognita import daemon, messages
 from terracognita.server import make_server
 
+NOW = ["HEAD (1)", "working tree"]
+
 
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
@@ -48,7 +50,7 @@ def test_waiting_ends_with_a_question(running):
     assert not messages.listening(running)
     thread, result = start_waiting(running)
     until(lambda: messages.listening(running))
-    messages.ask(running, "a.py::f", "function in a.py", "   1 + x = 1", "Why not a float?")
+    messages.ask(running, NOW, "a.py::f", "function in a.py", "   1 + x = 1", "Why not a float?")
     thread.join(10)
     for part in ("Question 1, about a.py::f", "function in a.py", "       1 + x = 1", "Why not a float?",
                  f'terracognita reply "{running}" NUMBER FILE'):
@@ -58,8 +60,8 @@ def test_waiting_ends_with_a_question(running):
 
 
 def test_a_question_is_repeated_until_it_is_answered(running):
-    messages.ask(running, "a.py", "", "", "One?")
-    messages.ask(running, "a.py", "", "", "Two?")
+    messages.ask(running, NOW, "a.py", "", "", "One?")
+    messages.ask(running, NOW, "a.py", "", "", "Two?")
     assert "One?" in messages.wait(running)
     assert messages.answer(running, 1, "Yes") == [2]
     text = messages.wait(running)
@@ -76,7 +78,7 @@ def test_the_latest_to_wait_takes_over(running):
     second, result = start_waiting(running)
     first.join(10)
     assert "taken over" in replaced[0]
-    messages.ask(running, "a.py", "", "", "Still there?")
+    messages.ask(running, NOW, "a.py", "", "", "Still there?")
     second.join(10)
     assert "Still there?" in result[0]
 
@@ -86,8 +88,30 @@ def test_waiting_ends_if_the_server_stays_away(repo, monkeypatch):
     assert "was stopped" in messages.wait(repo)
 
 
+def test_answers_are_cleared_when_the_revision_moves_on(repo):
+    for compared in (NOW, NOW, ["main (1)", "working tree"], NOW, NOW):
+        messages.ask(repo, compared, "a.py", "", "", "?")
+
+    def left():
+        return [m["id"] for m in messages.everything(repo)]
+
+    messages.answer(repo, 1, "Yes")
+    messages.answer(repo, 3, "Yes")
+    messages.withdraw(repo, 4)
+    messages.clear(repo, NOW)
+    messages.clear(repo, ["main (1)", "working tree"])  # only glancing at another comparison
+    assert left() == [1, 2, 3, 4, 5]
+    messages.clear(repo, ["HEAD (2)", "working tree"])
+    assert left() == [2, 3, 5]  # the unanswered ones stay, and so does the one about main
+    for id in (2, 5):
+        messages.answer(repo, id, "Yes")
+    messages.clear(repo, ["HEAD (3)", "working tree"])
+    messages.ask(repo, NOW, "a.py", "", "", "?")
+    assert left() == [3, 5, 6]  # no ID is used twice
+
+
 def test_questions_asked_at_once_are_all_kept(repo):
-    threads = [threading.Thread(target=messages.ask, args=(repo, "a.py", "", "", str(n)))
+    threads = [threading.Thread(target=messages.ask, args=(repo, NOW, "a.py", "", "", str(n)))
                for n in range(20)]
     for thread in threads:
         thread.start()
@@ -120,7 +144,7 @@ def send(port, method="POST", body=None, path=None, **headers):
     return reply.status, data
 
 
-QUESTION = {"about": "a.py::f", "where": "function in a.py", "quote": "", "text": "Why?"}
+QUESTION = {"compared": ["HEAD (1)", "working tree"], "about": "a.py::f", "where": "function in a.py", "quote": "", "text": "Why?"}
 
 
 def test_the_page_can_ask(server, repo):

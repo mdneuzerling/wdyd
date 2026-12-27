@@ -1,4 +1,4 @@
-// The change log: what the reader has decided but not yet sent, and the last review sent.
+// The change log: changes the reader wants but has not yet sent, and the last review sent.
 import { element, button } from "./element.js";
 import { unanswered } from "./questions.js";
 
@@ -7,19 +7,18 @@ export function createLog(agent, node, nameOf) {
   const seenOpen = new Set(); // reviews answered since this page loaded, so the code is newer
 
   function draw() {
-    const { requests, accepted } = agent.review;
+    const { requests } = agent.review;
     const sent = agent.messages.filter((m) => m.kind === "review").at(-1);
     const open = sent && sent.answer === null;
     if (open) seenOpen.add(sent.id);
-    const waiting = requests.length > 0 || accepted > 0;
+    const waiting = requests.length > 0;
     node.hidden = !(waiting || sent || agent.problem);
     node.replaceChildren(...[
       ...(sent ? review(sent, open) : []),
-      ...(waiting ? [element("h2", "", "Your review")] : []),
+      ...(waiting ? [element("h2", "", "Changes to request")] : []),
       ...requests.map(request),
-      accepted ? element("p", "muted", `${accepted} accepted`) : null,
       waiting && !open ? button("Submit", () => agent.press("submit", {}),
-        "Send all of this to the agent") : null,
+        "Send these to the agent") : null,
       agent.problem ? element("p", "error", agent.problem) : null,
     ].filter(Boolean));
   }

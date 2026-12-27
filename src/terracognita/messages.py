@@ -6,7 +6,8 @@ harness sees the command finish and wakes the agent, which sends its answer with
 `terracognita reply`.
 
 Messages are kept in a file beside the server's record. Each stays open until it is
-answered, and waiting again repeats whatever is open, so a missed wake-up loses nothing.
+answered, and waiting again repeats whatever is open, so a missed wake-up loses nothing. Once
+answered, it lasts as long as the comparison it was about: a commit clears it.
 Nothing here is particular to one harness.
 """
 
@@ -32,22 +33,25 @@ def everything(repo):
         return messages
 
 
-def ask(repo, about, where, quote, text):
+def ask(repo, compared, about, where, quote, text):
     """Add a question about a symbol or file.
 
-    `where` describes it to the agent, and `quote` is the lines selected, if any.
+    `compared` is what the page was comparing, as [old, new] labels. `where` describes the
+    symbol to the agent, and `quote` is the lines selected, if any.
     """
-    return send(repo, kind="question", about=about, where=where, quote=quote, text=text)
+    return send(repo, kind="question", compared=compared, about=about, where=where, quote=quote,
+                text=text)
 
 
-def send_review(repo, text, changes):
-    """Add a review. `changes` is whether it asks for any."""
-    return send(repo, kind="review", text=text, changes=changes)
+def send_review(repo, compared, text):
+    """Add a review, which asks for changes."""
+    return send(repo, kind="review", compared=compared, text=text)
 
 
 def send(repo, **message):
     with opened(repo) as messages:
-        message |= {"id": len(messages) + 1, "delivered": False, "answer": None, "withdrawn": False}
+        last = messages[-1]["id"] if messages else 0
+        message |= {"id": last + 1, "delivered": False, "answer": None, "withdrawn": False}
         messages.append(message)
         return message
 
@@ -72,6 +76,25 @@ def withdraw(repo, id):
         for message in messages:
             message["withdrawn"] |= message["id"] == id
         return was_open
+
+
+def clear(repo, compared):
+    """Drop what is finished with, once a revision it was about has moved on.
+
+    Those about other revisions stay, as the reader may only be glancing at these. So does
+    the very last, or its ID would be used again.
+    """
+    with opened(repo) as messages:
+        waiting = unanswered(messages)
+        messages[:] = [m for m in messages if m in waiting or m is messages[-1]
+                       or not moved_on(m.get("compared"), compared)]
+
+
+def moved_on(before, now):
+    """Whether these labels, like "HEAD (1a2b3c4d)", name the same revisions at other commits."""
+    def named(labels):
+        return [label.split(" (")[0] for label in labels]
+    return before is None or before != now and named(before) == named(now)
 
 
 def unanswered(messages):
@@ -127,15 +150,12 @@ def describe(repo, waiting):
     if not all(map(is_review, waiting)):
         parts.append("For each question: work out the answer. Do not change any code for it: they "
                      "asked a question, not for a change.")
-    if any(message.get("changes") for message in waiting):
-        parts.append(f"""For a review with changes:
+    if any(map(is_review, waiting)):
+        parts.append(f"""For a review:
 - Make the changes, and check them as you usually would. If you disagree with one or cannot make
   it, leave it and say so in your reply.
-- Leave what they accepted alone, unless a change needs it. If so, say so in your reply.
 - Write new highlights to a JSON file outside the repository, for what they should look at now, and
   run: {highlight(repo)}""")
-    if any(map(is_review, waiting)):
-        parts.append("Accepting code is not permission to commit or push it.")
     parts.append(f"""Then reply to each message, by its number. Write the reply, as short plain text, to a file outside
 the repository, and run: terracognita reply "{repo}" NUMBER FILE
 For a review, say what you did about each change.

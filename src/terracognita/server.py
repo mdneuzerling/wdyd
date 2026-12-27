@@ -37,6 +37,7 @@ class Application:
         if self.world:
             self.world.close()
         self.world = world
+        review.clear(repo, world)
         return world.payload()
 
     def current(self, world_id):
@@ -92,7 +93,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_json({})
 
     def post_ask(self, repo, sent):
-        messages.ask(repo, *written(sent))
+        messages.ask(repo, [str(label) for label in sent["compared"]], *written(sent))
 
     def post_withdraw(self, repo, sent):
         review.withdraw(repo, int(sent["id"]))

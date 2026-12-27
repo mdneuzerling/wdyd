@@ -5,7 +5,7 @@ A personal tool for understanding a codebase and judging changes to it, especial
 ## Working here
 
 ```
-pip3 install -e .                      # system Python; never use a virtual environment
+pip3 install -e '.[dev,r]'             # system Python; never use a virtual environment
 terracognita . [--from REV] [--to REV] # dogfood on this repo
 python3 -m pytest -q
 python3 tests/movement.py              # how far land moves on synthetic trees, with no references
@@ -20,7 +20,7 @@ python3 tests/movement.py              # how far land moves on synthetic trees, 
 - `src/terracognita/` (core): `snapshot` → `diff` → `layout` (with `arrange`, `shapes`) → `geometry` → `world` → `server`. `references` draws dependency lines, `source` makes the code-window diffs, `highlights` replaces the rules on what is urgent with an agent's choice, `messages` carries what the reader sends to an agent and its answers back, `review` keeps what is accepted and requested, `store` is the files both use.
 - `src/terracognita_python/`: the Python plugin (tree-sitter for structure, Jedi for references).
 - `src/terracognita_javascript/`: the JavaScript plugin (tree-sitter and its own import resolver; no type inference).
-- `src/terracognita_r/`: the R plugin (tree-sitter; a package's `R/` files share names). Containers are files. R is never needed or run.
+- `src/terracognita_r/`: the R plugin (tree-sitter; a package's `R/` files share names). Containers are files. R is never needed or run. Optional: it is left out unless the `r` extra is installed (`NEEDS` in the package).
 - Plugins are subprocesses sharing `src/terracognita_plugin/`. Protocol: `docs/plugin-schema.md` and `schema.json`.
 - `src/terracognita/web/`: plain JS with vendored MapLibre. No Node build step. `agent.js` polls the server for messages and decisions; `questions.js` is the foot of a code window, `log.js` the change log.
 
@@ -34,6 +34,7 @@ python3 tests/movement.py              # how far land moves on synthetic trees, 
 - Runs offline: no CDNs, remote fonts or tile servers. Server binds to 127.0.0.1.
 - Never write into the analysed repository or execute its code.
 - All colours come from `web/theme.json`, light and dark. Logos keep their own.
+- Accepting is only the reader's own note that something needs no more of their attention. The changes are already in the working tree, and no harness has a notion of accepting them, so it is never sent. All the reader can ask of an agent is more changes, or to put something back.
 - Never rely on colour alone, except the state circles in the side panel. Grey unchanged, orange changed, red urgent (with reasons), blue accepted or change requested. Blue is tied to a fingerprint of the code the reader saw: once the code differs, it goes. Selection is teal.
 
 ## How the globe works

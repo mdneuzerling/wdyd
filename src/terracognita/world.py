@@ -32,6 +32,7 @@ class World:
         self.without_imports = set(described["without_imports"])
         self.old, self.new, self.graphs, self.diff = diff.analyse(
             self.repo, plugin, from_rev, to_rev, self.scratch.name)
+        self.compared = [self.old.label, self.new.label]
         # An agent's highlights replace the rules on what is urgent.
         self.highlights = highlights.load(self.repo, self.old, self.new)
         if self.highlights is not None:

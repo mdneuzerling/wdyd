@@ -132,3 +132,11 @@ p { margin: 2px 0; }
 #log > :not(button) { flex: 1 1 100%; min-width: 0; }
 #log h2 { margin-bottom: 0; }
 #log .name { font-weight: 600; overflow-wrap: anywhere; }
+
+/* Over everything, windows included, as nothing works without the server. */
+#unreachable {
+  position: fixed; inset: 0; z-index: 1000000; display: grid; place-items: center;
+  font-size: 22px; font-weight: 600; color: var(--panelText);
+  background: color-mix(in srgb, var(--page) 80%, transparent);
+}
+#unreachable[hidden] { display: none; }
