@@ -29,7 +29,7 @@ python3 tests/movement.py              # how far land moves on synthetic trees, 
 - Runs offline: no CDNs, remote fonts or tile servers. Server binds to 127.0.0.1.
 - Never write into the analysed repository or execute its code.
 - All colours come from `web/theme.json`, light and dark.
-- Never rely on colour alone. Grey unchanged, orange changed, red urgent (with reasons); blue and purple are reserved for accepted and pending. Selection is teal.
+- Never rely on colour alone, except the state circles in the side panel. Grey unchanged, orange changed, red urgent (with reasons); blue and purple are reserved for accepted and pending. Selection is teal.
 
 ## How the globe works
 

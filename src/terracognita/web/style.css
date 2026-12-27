@@ -36,11 +36,10 @@ p { margin: 2px 0; }
 .kind { display: block; font-style: italic; color: var(--panelMuted); }
 .reason { display: block; color: var(--panelMuted); }
 .badge {
-  display: inline-block; width: 14px; height: 14px; margin-right: 6px; border-radius: 3px;
-  font-size: 9px; line-height: 14px; text-align: center; vertical-align: -2px;
+  display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 50%; vertical-align: -1px;
 }
-.badge.red { background: var(--red); color: var(--mark); }
-.badge.orange { background: var(--orange); color: var(--markOnOrange); }
+.badge.red { background: var(--red); }
+.badge.orange { background: var(--orange); }
 .badge.grey { background: var(--grey); border: 1px solid var(--coast); box-sizing: border-box; }
 .badge.unreadable {
   background: repeating-linear-gradient(45deg, var(--hatch) 0 2px, var(--grey) 2px 5px);

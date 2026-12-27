@@ -185,14 +185,15 @@ function element(tag, className, ...children) {
 }
 
 function badge(state, unreadable) {
-  const mark = { red: "▲", orange: "●" }[state] ?? "";
-  return element("span", `badge ${unreadable ? "unreadable" : state}`, unreadable ? "" : mark);
+  return element("span", `badge ${unreadable ? "unreadable" : state}`);
 }
 
-// A clickable line in a list: badge, name, what kind of thing it is, and the reasons.
+// A clickable entry in a list: badge, name, what kind of thing it is, and the reasons.
 // `opens` marks an entry that opens a code window: its name is underlined, like a link.
-function entry(state, name, kind, reasons, onClick, unreadable, opens) {
-  const node = element("div", opens ? "entry opens" : "entry", badge(state, unreadable), element("span", "name", name),
+// `verb` says how a related symbol is related, ahead of its name.
+function entry(state, name, kind, reasons, onClick, unreadable, opens, verb) {
+  const node = element("div", opens ? "entry opens" : "entry", badge(state, unreadable),
+    verb ? element("span", "muted", `${verb} `) : null, element("span", "name", name),
     element("span", "kind", kind),
     ...reasons.map((reason) => element("span", "reason", reason)));
   if (onClick) node.addEventListener("click", onClick);
@@ -209,6 +210,22 @@ const shortName = (id) => (world.symbols[id] ? id.split("/").pop() : id);
 function symbolEntry(id, reasons) {
   const symbol = world.symbols[id];
   return entry(symbol.state, shortName(id), symbol.term, reasons, () => select(id, true), symbol.unreadable);
+}
+
+// How each kind of reference reads from either end of it.
+const VERBS = {
+  calls: ["calls", "is called by"],
+  uses: ["uses", "is used by"],
+  imports: ["imports", "is imported by"],
+  inherits: ["inherits from", "is inherited by"],
+};
+
+// The symbol at one `end` of a reference, "source" or "target", as seen from the other.
+function relationEntry(edge, end) {
+  const symbol = world.symbols[edge[end]];
+  return entry(symbol.state, shortName(edge[end]), `${symbol.term} · line ${edge.line}`, [],
+    () => select(edge[end], true), symbol.unreadable, false,
+    VERBS[edge.kind][end === "target" ? 0 : 1]);
 }
 
 function render() {
@@ -263,8 +280,6 @@ function details(id) {
   const close = element("span", "close", "✕ back");
   close.addEventListener("click", () => select(null, false));
   const own = lines ? relationships(id) : [];
-  const relation = (end, edge) => symbolEntry(edge[end],
-    [`${edge.kind} · ${edge.confidence} confidence · line ${edge.line}`]);
   const span = symbol.spans[0] ? `:${symbol.spans[0][0]}` : "";
   const where = element("span", "link", `${symbol.file}${span}`);
   where.addEventListener("click", () => openSource("id", id, symbol.name));
@@ -276,9 +291,9 @@ function details(id) {
     element("p", "muted", symbol.file ? where : "folder"),
     ...(lines === null ? [] : [
       ...section("Refers to", own.filter((e) => partOf(e.source, id))
-        .map((e) => relation("target", e))),
+        .map((e) => relationEntry(e, "target"))),
       ...section("Referred to by", own.filter((e) => partOf(e.target, id))
-        .map((e) => relation("source", e))),
+        .map((e) => relationEntry(e, "source"))),
     ]),
   ];
 }
