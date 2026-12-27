@@ -49,11 +49,9 @@ def layout(symbols, edges=()):
     """`symbols` maps each ID to its `parent` ID (or None), `kind` and `spans`. `edges` are
     references, each with a `source`, a `target` and a `confidence`.
     """
-    contents, groups = {}, set()  # what is inside each, and containers that group others
+    contents = {}  # what is inside each
     for id, symbol in symbols.items():
-        if symbol["kind"] == "container":
-            groups.add(symbol["parent"])
-        else:
+        if symbol["kind"] != "container":
             contents.setdefault(symbol["parent"], []).append(id)
     weights = {}
 
@@ -62,10 +60,9 @@ def layout(symbols, edges=()):
         weights[id] = 1 + sum(weigh(child) for child in contents.get(id, ()))
         return weights[id]
 
-    continents = [id for id, symbol in symbols.items() if symbol["kind"] == "container"
-                  and (id not in groups or id in contents or symbol["spans"])]
-    total = sum(weigh(id) for id in continents)
-    ashore = set(continents)
+    modules = continents(symbols)
+    total = sum(weigh(id) for id in modules)
+    ashore = set(modules)
 
     def chain(id):
         """The symbol's ancestors from its continent down, ending with itself."""
@@ -105,14 +102,22 @@ def layout(symbols, edges=()):
         for item, part in grow(inner, inner, spots, cells).items():
             settle(item, part)
 
-    if continents:
-        shares = {id: max(weights[id], least) for id in continents}
+    if modules:
+        shares = {id: max(weights[id], least) for id in modules}
         seeds = {id: middle(part)
                  for id, _, part in divide(shares, GLOBE, land(resolution), pulls[None])}
         grown = grow(shares, weights, seeds, land(resolution), FILL)
         for id, cells in separate(grown, weights).items():
             settle(id, mainland(cells, weights[id]))
     return result
+
+
+def continents(symbols):
+    """The containers that get land: those with code of their own, or nothing inside them."""
+    groups = {s["parent"] for s in symbols.values() if s["kind"] == "container"}
+    owners = {s["parent"] for s in symbols.values() if s["kind"] != "container"}
+    return [id for id, symbol in symbols.items() if symbol["kind"] == "container"
+            and (id not in groups or id in owners or symbol["spans"])]
 
 
 def divide(weights, box, cells, pull, at=None):

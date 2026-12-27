@@ -6,8 +6,18 @@ The plugin reports facts. The states are decided here.
 import difflib
 from collections import Counter
 
+from . import snapshot
+
 # Blue and purple are reserved for later stages and are never assigned here.
 GREY, ORANGE, RED, BLUE, PURPLE = "grey", "orange", "red", "blue", "purple"
+
+
+def analyse(repo, plugin, from_rev, to_rev, scratch):
+    """Read and compare two versions. Returns both snapshots, both graphs and the comparison."""
+    ignore = plugin.request("describe")["ignore_dirs"]
+    sides = snapshot.take(repo, from_rev, to_rev, scratch, ignore)
+    graphs = [plugin.request("structure", root=str(s.root), files=s.files) for s in sides]
+    return *sides, graphs, compare(*graphs, *sides)
 
 
 def compare(old, new, old_snapshot, new_snapshot):
@@ -82,6 +92,18 @@ def judge(old, new):
         state = RED
         reasons.append(f"Security: {finding['message']}{gone}")
     return state, reasons
+
+
+def highlight(compared, highlights):
+    """Make what an agent highlighted urgent, and nothing else. All reasons are kept."""
+    for items in (compared["symbols"].items(), ((s["id"], s) for s in compared["removed"]),
+                  ((f["path"], f) for f in compared["files"])):
+        for id, item in items:
+            if id in highlights:
+                item["state"], item["reasons"] = RED, highlights[id] + item["reasons"]
+            elif item["state"] == RED:
+                item["state"] = ORANGE
+    count_descendants(compared["symbols"])
 
 
 def count_descendants(symbols):

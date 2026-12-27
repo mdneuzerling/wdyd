@@ -6,7 +6,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from . import daemon
+from . import daemon, highlights
 from .server import Application, make_server
 
 COMMANDS = """\
@@ -36,6 +36,9 @@ def main():
                             help="compare to this revision (default: the working tree)")
         parser.add_argument("--port", type=int, default=0, help="default: any free port")
     if command is None:
+        parser.add_argument("--highlights", type=Path, metavar="FILE",
+                            help='what to mark as urgent: a JSON file, outside the repository, '
+                                 'like {"src/file:name": "why to look at it"}')
         parser.add_argument("--no-open", action="store_true", help="do not open a browser")
     args = parser.parse_args(arguments)
 
@@ -49,6 +52,12 @@ def main():
     if command == "serve":
         serve(repo, args.from_rev, args.to_rev, args.port)
     else:
+        if args.highlights:
+            try:
+                count = highlights.save(repo, args.from_rev, args.to_rev, args.highlights)
+            except highlights.HighlightError as error:
+                sys.exit(str(error))
+            print(f"Highlighted: {count}")
         open_page(repo, args.from_rev, args.to_rev, args.port, not args.no_open)
 
 

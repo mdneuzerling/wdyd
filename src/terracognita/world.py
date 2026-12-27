@@ -4,7 +4,7 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-from . import diff, geometry, snapshot, source
+from . import diff, geometry, highlights, source
 from .layout import layout
 from .references import trace
 
@@ -26,13 +26,14 @@ class World:
         self.id, self.repo, self.plugin = id, Path(repo).resolve(), plugin
         self.scratch = tempfile.TemporaryDirectory(prefix="terracognita-")
         described = plugin.request("describe")
-        self.icons, ignore = described["icons"], described["ignore_dirs"]
+        self.icons = described["icons"]
         self.without_imports = set(described["without_imports"])
-        self.old, self.new = snapshot.take(
-            self.repo, from_rev, to_rev, self.scratch.name, ignore)
-        self.graphs = [plugin.request("structure", root=str(s.root), files=s.files)
-                       for s in (self.old, self.new)]
-        self.diff = diff.compare(*self.graphs, self.old, self.new)
+        self.old, self.new, self.graphs, self.diff = diff.analyse(
+            self.repo, plugin, from_rev, to_rev, self.scratch.name)
+        # An agent's highlights replace the rules on what is urgent.
+        self.highlights = highlights.load(self.repo, self.old, self.new)
+        if self.highlights is not None:
+            diff.highlight(self.diff, self.highlights)
         # Kept now, so that line numbers still fit if the files are edited afterwards.
         self.contents = [{s["file"]: side.read(s["file"])
                           for s in graph["symbols"] if s["file"] in side.files}

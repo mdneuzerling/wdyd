@@ -70,7 +70,10 @@ def referrers_of_removed(world):
 
 
 def mark_still_referenced(world, referrers, found):
-    """A removed symbol is urgent if its name is still used and no longer leads anywhere."""
+    """A removed symbol is urgent if its name is still used and no longer leads anywhere.
+
+    If an agent has said what is urgent, this only adds the reasons.
+    """
     dangling = {(u["source"], u["name"]) for u in found["unresolved"]}
     candidates = {}  # removed ID -> (symbol, sources that still mention it)
     for source, targets in referrers.items():
@@ -81,29 +84,31 @@ def mark_still_referenced(world, referrers, found):
         return
     symbols = world.diff["symbols"]
     tests = {s["id"]: s["file"] for s in world.graphs[1]["symbols"] if s["test"]}
+    urgent = {"state": diff.RED} if world.highlights is None else {}
     for target, sources in candidates.values():
-        target["state"] = diff.RED
-        target["reasons"] = ["Removed, but still referenced by "
+        described = target["reasons"][:-1]  # by an agent, ahead of "Removed"
+        target |= urgent
+        target["reasons"] = [*described, "Removed, but still referenced by "
                              + ", ".join(sorted(sources))]
         for source in sources:
             reason = f"Refers to {target['name']}, which was removed"
             if source in symbols:
-                symbols[source]["state"] = diff.RED
+                symbols[source] |= urgent
                 symbols[source]["reasons"] = [*symbols[source]["reasons"], reason]
             elif source in tests:
-                mark_file(world, tests[source], reason)
+                mark_file(world, tests[source], reason, urgent)
     diff.count_descendants(symbols)
 
 
-def mark_file(world, path, reason):
+def mark_file(world, path, reason, urgent):
     """Put a test that refers to removed code in the list of files not on the globe."""
     for entry in world.diff["files"]:
         if entry["path"] == path:
             break
     else:
         entry = {"path": path, "role": "test", "problem": False, "status": "unchanged",
-                 "reasons": [], "added": 0, "deleted": 0}
+                 "state": diff.GREY, "reasons": [], "added": 0, "deleted": 0}
         world.diff["files"].append(entry)
-    entry["state"] = diff.RED
+    entry |= urgent
     if reason not in entry["reasons"]:
         entry["reasons"].append(reason)

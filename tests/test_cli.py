@@ -1,5 +1,6 @@
 """The commands that start, list and stop background servers."""
 
+import json
 import os
 import subprocess
 import sys
@@ -49,3 +50,23 @@ def test_background_server(run, tmp_path):
     assert "No servers" in run("status").stdout
     with pytest.raises(OSError):
         urllib.request.urlopen(url)
+
+
+def test_highlights(run, tmp_path):
+    (tmp_path / "repo").mkdir()
+    (tmp_path / "repo" / "a.py").write_text("def f():\n    pass\n")
+    file = tmp_path / "highlights.json"
+    file.write_text('{"a.py::g": "Look"}')
+    result = run("repo", "--no-open", "--highlights", str(file))
+    assert result.returncode == 1
+    assert "a.py::g is not on the globe" in result.stderr
+    assert "No servers" in run("status").stdout
+
+    file.write_text('{"a.py::f": "Look"}')
+    result = run("repo", "--no-open", "--highlights", str(file))
+    assert "Highlighted: 1" in result.stdout, result.stderr
+    url = result.stdout.split()[-1]
+    with urllib.request.urlopen(f"{url}api/world") as reply:
+        symbol = json.load(reply)["symbols"]["a.py::f"]
+    assert symbol["state"] == "red"
+    assert symbol["reasons"][0] == "Look"

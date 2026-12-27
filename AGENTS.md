@@ -1,6 +1,6 @@
 # Terra Cognita
 
-A personal tool for understanding a codebase and judging changes to it, especially changes made by coding agents. The code appears as a globe, coloured by what changed. It only displays: no editing, accept/reject, LLMs or agent integration (those are later stages).
+A personal tool for understanding a codebase and judging changes to it, especially changes made by coding agents. The code appears as a globe, coloured by what changed. It only displays: no editing, accept/reject or LLMs. Agents can say what is urgent with `--highlights`; asking them questions and sending them changes comes later. Nothing may depend on one agent harness.
 
 ## Working here
 
@@ -17,7 +17,7 @@ python3 tests/movement.py              # how far land moves on synthetic trees, 
 
 ## Layout of the code
 
-- `src/terracognita/` (core): `snapshot` → `diff` → `layout` (with `arrange`, `shapes`) → `geometry` → `world` → `server`. `references` draws dependency lines, `source` makes the code-window diffs.
+- `src/terracognita/` (core): `snapshot` → `diff` → `layout` (with `arrange`, `shapes`) → `geometry` → `world` → `server`. `references` draws dependency lines, `source` makes the code-window diffs, `highlights` replaces the rules on what is urgent with an agent's choice.
 - `src/terracognita_python/`: the Python plugin (tree-sitter for structure, Jedi for references).
 - `src/terracognita_javascript/`: the JavaScript plugin (tree-sitter and its own import resolver; no type inference).
 - `src/terracognita_r/`: the R plugin (tree-sitter; a package's `R/` files share names). Containers are files. R is never needed or run.
