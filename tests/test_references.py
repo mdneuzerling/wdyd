@@ -3,6 +3,7 @@ import py_compile
 import pytest
 
 from terracognita import snapshot
+from terracognita.plugin import Plugin
 from terracognita.world import World
 
 FILES = {
@@ -87,3 +88,23 @@ def test_compiled_code_in_the_repository_is_never_run(trace, tmp_path):
     py_compile.compile(str(source), cfile=str(tmp_path / "repo" / "trap.pyc"))
     world, _ = trace({"shop/use.py": "import trap\n\n\ndef f():\n    return trap.go()\n"})
     assert not marker.exists()
+
+
+def test_answers_for_unchanged_files_follow_a_change_elsewhere(repo):
+    repo.commit(FILES)
+    with Plugin() as plugin:
+        def trace():
+            world = World(1, repo.path, plugin)
+            result = world.references()
+            world.close()
+            return edges(result["lines"])
+
+        before = ("shop/cart.py::Cart.cost", "shop/prices.py::total", "calls", "high")
+        assert before in trace()
+        # The definition moves, and the file that calls it stays as it was.
+        repo.write({"shop/sums.py": "def total(items):\n    return sum(items)\n",
+                    "shop/prices.py": "from shop.sums import total\n"})
+        reused = trace()
+    with Plugin() as plugin:
+        assert reused == trace()
+    assert before not in reused

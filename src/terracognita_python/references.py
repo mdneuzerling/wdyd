@@ -1,15 +1,21 @@
 """Find what refers to what.
 
 Jedi is slow, so it is only asked about names that could matter: those inside the requested
-symbols, and those elsewhere that are spelled like one of them.
+symbols, and those elsewhere that are spelled like one of them. Of those, only names that are
+defined somewhere in the repository, or were until this change, are worth looking up.
+
+Its answers are also carried over from the last analysis, for files that have not changed and
+names that no changed file defines or imports. That is nearly always right. Jedi infers
+through chains of code, so an answer can depend on a file that none of those rules notice;
+such a link stays stale until the server restarts.
 """
 
 import functools
 import hashlib
 import sys
 import sysconfig
-from collections import defaultdict
-from pathlib import Path
+from collections import defaultdict, deque
+from pathlib import Path, PurePosixPath
 
 import jedi
 import tree_sitter
@@ -17,11 +23,14 @@ import tree_sitter
 from .structure import LANGUAGE, descendants, structure
 
 RANK = {"low": 0, "medium": 1, "high": 2}
+# The last analyses, to carry answers over from. There are two so that the old and new sides
+# of a comparison can each find their own.
+RECENT = deque(maxlen=2)
 
 
-def references(root, files, symbols):
-    """Answer a `references` request."""
-    return current(root, files).trace(set(symbols))
+def references(root, files, symbols, gone=()):
+    """Answer a `references` request. `gone` names definitions that have been removed."""
+    return current(root, files).trace(set(symbols), set(gone))
 
 
 def links(root, files, paths):
@@ -31,26 +40,29 @@ def links(root, files, paths):
 
 def current(root, files):
     """The index of a snapshot as it is on disk now: a working tree can be edited."""
-    present, digest = [], hashlib.sha256()
+    hashes = []
     for path in files:
         file = Path(root) / path
         if file.is_file() and not file.is_symlink():  # may have changed since it was listed
-            present.append(path)
-            content = file.read_bytes()
-            digest.update(f"{path}\0{len(content)}\0".encode() + content)
-    return index(root, tuple(present), digest.digest())
+            hashes.append((path, hashlib.sha256(file.read_bytes()).digest()))
+    return index(root, tuple(hashes))
 
 
 @functools.lru_cache(maxsize=2)
-def index(root, files, digest):
-    return Index(Path(root).resolve(), files)
+def index(root, hashes):
+    new = Index(Path(root).resolve(), dict(hashes))
+    if RECENT:
+        new.carry_over(min(RECENT, key=lambda old: len(new.changed_since(old))))
+    RECENT.append(new)
+    return new
 
 
 class Index:
     """One snapshot's symbols and the names mentioned in each file."""
 
-    def __init__(self, root, files):
-        graph = structure(root, files)
+    def __init__(self, root, hashes):
+        self.hashes = hashes
+        graph = structure(root, list(hashes))
         self.symbols = {s["id"]: s for s in graph["symbols"]}
         self.root = root
         self.files = [f["path"] for f in graph["files"]
@@ -69,24 +81,72 @@ class Index:
         self.scripts, self.resolved = {}, {}
         self.definitions = set()  # where a mention is itself what it leads to
 
+    def changed_since(self, old):
+        """Files that differ, or are only in one of the two."""
+        return {path for path in self.hashes.keys() | old.hashes.keys()
+                if self.hashes.get(path) != old.hashes.get(path)}
+
+    def carry_over(self, old):
+        """Take the answers from another analysis that the changes cannot have affected."""
+        if self.package_roots() != old.package_roots():  # imports may now lead elsewhere
+            return
+        changed = self.changed_since(old)
+        stale = self.names_in(changed) | old.names_in(changed)
+        stale = self.with_aliases(old.with_aliases(stale))
+        for path in self.files:
+            if path in changed:
+                continue
+            for mention in self.mentions[path]:
+                key = path, mention.line, mention.column
+                if mention.name in stale or key not in old.resolved:
+                    continue
+                targets, _ = old.resolved[key]
+                if any(id not in self.symbols or old.symbols[id]["file"] in changed
+                       for id in targets or ()):
+                    continue
+                self.resolved[key] = old.resolved[key]
+                if key in old.definitions:
+                    self.definitions.add(key)
+
+    def names_in(self, paths):
+        """The names that these files define or import."""
+        names = {s["name"] for s in self.symbols.values() if s["file"] in paths}
+        for path in paths:
+            for mention in self.mentions.get(path, ()):
+                if mention.imported:
+                    names |= {mention.name, mention.alias} - {None}
+        return names
+
+    def with_aliases(self, names):
+        """These names, and every other name that they are imported as."""
+        names = set(names)
+        aliases = [m for found in self.mentions.values() for m in found if m.alias]
+        while more := {m.alias for m in aliases if m.name in names} - names:
+            names |= more
+        return names
+
+    def package_roots(self):
+        """The folders, relative to the repository, that hold its outermost packages."""
+        return {str(PurePosixPath(id).parent) for id, s in self.symbols.items()
+                if s["kind"] == "container" and s["parent"] is None}
+
     def import_path(self):
         """The repository's import roots and the standard library, but nothing installed."""
-        containers = {id for id, s in self.symbols.items() if s["kind"] == "container"}
-        roots = {str(self.root)}
-        for id in containers:
-            if self.symbols[id]["parent"] is None:
-                roots.add(str((self.root / id).parent))
+        roots = {str(self.root)} | {str(self.root / path) for path in self.package_roots()}
         standard = [sysconfig.get_path("stdlib"), sysconfig.get_path("platstdlib")]
         standard.append(str(Path(standard[1]) / "lib-dynload"))
         return sorted(roots) + [p for p in standard if p in sys.path or Path(p).is_dir()]
 
-    def trace(self, wanted):
+    def trace(self, wanted, gone=frozenset()):
+        relevant = self.with_aliases(self.named.keys() | gone)
         wanted &= self.symbols.keys()
         names = {self.symbols[id]["name"] for id in wanted}
         edges, unresolved = {}, set()
         for path in self.files:
             aliases = {m.alias for m in self.mentions[path] if m.alias and m.name in names}
             for mention in self.mentions[path]:
+                if mention.name not in relevant:
+                    continue
                 source = self.owner(path, mention.line)
                 if not (source in wanted or mention.name in names or mention.name in aliases):
                     continue
@@ -112,9 +172,12 @@ class Index:
 
     def links(self, paths):
         """Each name in these files that leads to exactly one definition of ours."""
+        relevant = self.with_aliases(self.named.keys())
         found = []
         for path in paths:
             for mention in self.mentions.get(path, ()):
+                if mention.name not in relevant:
+                    continue
                 targets, confidence = self.targets(path, mention)
                 if confidence != "high" or not targets:
                     continue

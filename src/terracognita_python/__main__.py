@@ -18,7 +18,8 @@ def answer(request):
         case "structure":
             return structure(request["root"], request["files"])
         case "references":
-            return references(request["root"], request["files"], request["symbols"])
+            return references(request["root"], request["files"], request["symbols"],
+                              request.get("gone", []))
         case "links":
             return links(request["root"], request["files"], request["paths"])
         case other:

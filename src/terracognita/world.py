@@ -133,7 +133,10 @@ class World:
         return self.traced
 
     def ask(self, side, ids):
-        return self.plugin.request("references", root=str(side.root), files=side.files, symbols=ids)
+        # The names of what was removed, so that code still using them is noticed.
+        gone = sorted({s["name"] for s in self.diff["removed"]})
+        return self.plugin.request("references", root=str(side.root), files=side.files,
+                                   symbols=ids, gone=gone)
 
     def lines(self, edges, to="at"):
         """Edges that have both ends on the globe, with the path to draw.

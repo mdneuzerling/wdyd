@@ -14,14 +14,15 @@ is [`schema.json`](../src/terracognita/schema.json).
 |---|---|
 | `{"op": "describe"}` | `schema_version`, `language`, `ignore_dirs` |
 | `{"op": "structure", "root", "files"}` | `files`, `symbols`, `dependencies` |
-| `{"op": "references", "root", "files", "symbols"}` | `edges`, `unresolved` |
+| `{"op": "references", "root", "files", "symbols", "gone"}` | `edges`, `unresolved` |
 | `{"op": "links", "root", "files", "paths"}` | `links` |
 
 - `root` is an absolute directory. `files` lists every file in the snapshot, relative to
   `root`, with `/` separators.
 - `ignore_dirs` names directories to skip when there is no Git to say what is ignored.
 - `references` takes symbol IDs and returns what those symbols refer to **and** what
-  refers to them. It is separate because it is slow.
+  refers to them. It is separate because it is slow. `gone` lists the names of removed
+  definitions, so that mentions of them are still looked up.
 - `links` takes files and returns the names in them that can be followed to a definition.
 - A request that fails gets `{"error": "message"}`. The plugin keeps running.
 

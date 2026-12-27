@@ -43,5 +43,6 @@ python3 tests/movement.py              # how far land moves on synthetic trees, 
 ## Known gaps
 
 - Some objects within a module still come out as narrow wedges.
-- Tracing references before layout makes loading slow (about 7s on this repo).
+- Tracing references before layout makes loading slow (about 4s on this repo at first, 1–3s on reload).
+- References carried over between analyses can differ from a fresh one, as Jedi infers through unchanged files.
 - Untested on large repositories.
