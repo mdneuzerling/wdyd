@@ -6,6 +6,8 @@ const panel = document.querySelector("#panel");
 const dark = matchMedia("(prefers-color-scheme: dark)");
 const themes = await (await fetch("theme.json")).json();
 const theme = () => themes[dark.matches ? "dark" : "light"];
+// Icons for kinds of file, by suffix. Those for analysed languages come with the world.
+const icons = await (await fetch("icons/icons.json")).json();
 const applyTheme = () => {
   for (const [name, colour] of Object.entries(theme())) {
     document.documentElement.style.setProperty(`--${name}`, colour);
@@ -30,7 +32,9 @@ start().catch((error) => panel.replaceChildren(element("p", "error", error.messa
 async function start() {
   world = await get("/api/world");
   document.title = `${world.repository} · Terra Cognita`;
+  Object.assign(icons, world.icons);
   await map.ready;
+  await map.setIcons(icons);
   // After a reload, go back to what was selected: land may have moved since.
   const [kept, ...around] = recall();
   const found = [kept, ...around].find((id) => world.symbols[id]);
@@ -184,6 +188,15 @@ function element(tag, className, ...children) {
   return node;
 }
 
+// The icon for a file's kind, if there is one. The kind is named when pointed at.
+function icon(file) {
+  const found = icons[file?.split(".").pop().toLowerCase()];
+  if (!found) return null;
+  const node = element("img", found.ink ? "icon ink" : "icon");
+  Object.assign(node, { src: found.icon, alt: found.label, title: found.label });
+  return node;
+}
+
 function badge(state, unreadable) {
   return element("span", `badge ${unreadable ? "unreadable" : state}`);
 }
@@ -191,9 +204,9 @@ function badge(state, unreadable) {
 // A clickable entry in a list: badge, name, what kind of thing it is, and the reasons.
 // `opens` marks an entry that opens a code window: its name is underlined, like a link.
 // `verb` says how a related symbol is related, ahead of its name.
-function entry(state, name, kind, reasons, onClick, unreadable, opens, verb) {
+function entry(state, name, file, kind, reasons, onClick, unreadable, opens, verb) {
   const node = element("div", opens ? "entry opens" : "entry", badge(state, unreadable),
-    verb ? element("span", "muted", `${verb} `) : null, element("span", "name", name),
+    verb ? element("span", "muted", `${verb} `) : null, element("span", "name", name), icon(file),
     element("span", "kind", kind),
     ...reasons.map((reason) => element("span", "reason", reason)));
   if (onClick) node.addEventListener("click", onClick);
@@ -209,7 +222,7 @@ const shortName = (id) => (world.symbols[id] ? id.split("/").pop() : id);
 
 function symbolEntry(id, reasons) {
   const symbol = world.symbols[id];
-  return entry(symbol.state, shortName(id), symbol.term, reasons, () => select(id, true), symbol.unreadable);
+  return entry(symbol.state, shortName(id), symbol.file, symbol.term, reasons, () => select(id, true), symbol.unreadable);
 }
 
 // How each kind of reference reads from either end of it.
@@ -223,7 +236,7 @@ const VERBS = {
 // The symbol at one `end` of a reference, "source" or "target", as seen from the other.
 function relationEntry(edge, end) {
   const symbol = world.symbols[edge[end]];
-  return entry(symbol.state, shortName(edge[end]), `${symbol.term} · line ${edge.line}`, [],
+  return entry(symbol.state, shortName(edge[end]), symbol.file, `${symbol.term} · line ${edge.line}`, [],
     () => select(edge[end], true), symbol.unreadable, false,
     VERBS[edge.kind][end === "target" ? 0 : 1]);
 }
@@ -254,10 +267,11 @@ function overview(symbols) {
       .map(([id, s]) => symbolEntry(id, s.reasons))),
     ...section("Removed", [...world.removed]
       .sort((a, b) => (b.state === "red") - (a.state === "red"))
-      .map((s) => entry(s.state, s.id.split("/").pop(), s.term, s.reasons,
+      .map((s) => entry(s.state, s.id.split("/").pop(), s.file, s.term, s.reasons,
         () => openSource("id", s.id, s.name), false, true))),
     ...section("Not on the globe", world.files.map((file) => entry(
       file.state,
+      file.path,
       file.path,
       file.role,
       [[file.status, file.added === null ? "binary" : `+${file.added} −${file.deleted} lines`]
@@ -286,9 +300,9 @@ function details(id) {
   return [
     element("h2", "", "Selected", close),
     element("p", "crumbs", ...crumbs),
-    entry(symbol.state, symbol.name, symbol.term, symbol.reasons, () => map.flyTo(symbol),
+    entry(symbol.state, symbol.name, symbol.file, symbol.term, symbol.reasons, () => map.flyTo(symbol),
       symbol.unreadable),
-    element("p", "muted", symbol.file ? where : "folder"),
+    element("p", "muted", ...(symbol.file ? [where, icon(symbol.file)] : ["folder"])),
     ...(lines === null ? [] : [
       ...section("Refers to", own.filter((e) => partOf(e.source, id))
         .map((e) => relationEntry(e, "target"))),

@@ -3,7 +3,7 @@ import py_compile
 import pytest
 
 from terracognita import snapshot
-from terracognita.plugin import Plugin
+from terracognita.plugin import Plugins
 from terracognita.world import World
 
 FILES = {
@@ -92,7 +92,7 @@ def test_compiled_code_in_the_repository_is_never_run(trace, tmp_path):
 
 def test_answers_for_unchanged_files_follow_a_change_elsewhere(repo):
     repo.commit(FILES)
-    with Plugin() as plugin:
+    with Plugins() as plugin:
         def trace():
             world = World(1, repo.path, plugin)
             result = world.references()
@@ -105,6 +105,6 @@ def test_answers_for_unchanged_files_follow_a_change_elsewhere(repo):
         repo.write({"shop/sums.py": "def total(items):\n    return sum(items)\n",
                     "shop/prices.py": "from shop.sums import total\n"})
         reused = trace()
-    with Plugin() as plugin:
+    with Plugins() as plugin:
         assert reused == trace()
     assert before not in reused

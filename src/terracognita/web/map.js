@@ -33,15 +33,28 @@ export function createMap(container, theme, onPick) {
   map.on("mouseleave", "cells", () => (map.getCanvas().style.cursor = ""));
 
   let current = theme;
+  let icons = {}; // by file suffix
   const addImages = () => {
     for (const id of ["hatch", "oval"]) if (map.hasImage(id)) map.removeImage(id);
     map.addImage("hatch", hatch(current.hatch));
     map.addImage("oval", ...oval(current));
+    for (const [suffix, { image, ink }] of Object.entries(icons)) {
+      if (map.hasImage(`icon-${suffix}`)) map.removeImage(`icon-${suffix}`);
+      map.addImage(`icon-${suffix}`, drawn(image, ink && current.label), { pixelRatio: 2 });
+    }
   };
   ready.then(addImages);
 
   return {
     ready,
+    async setIcons(found) {
+      await Promise.all(Object.entries(found).map(async ([suffix, { icon, ink }]) => {
+        const image = Object.assign(new Image(), { src: icon });
+        await image.decode();
+        icons[suffix] = { image, ink };
+      }));
+      addImages();
+    },
     setTheme(next) {
       current = next;
       for (const layer of style(next).layers) {
@@ -78,6 +91,9 @@ export function createMap(container, theme, onPick) {
         at: s.label,
         properties: {
           name: s.name,
+          // Only a module's badge carries the icon for its kind of file.
+          ...(s.place === "continent" && icons[s.file?.split(".").pop()]
+              && { icon: `icon-${s.file.split(".").pop()}` }),
           // What has happened is written out, so that colour is never the only sign.
           term: { red: `${s.term} · urgent`, orange: `${s.term} · changed` }[s.state] ?? s.term,
           place: s.place,
@@ -113,11 +129,13 @@ export function createMap(container, theme, onPick) {
 
 // The name, then quietly underneath it what kind of thing it names.
 function named(theme) {
-  return ["format",
-    ["get", "name"], {},
+  const label = [["get", "name"], {},
     "\n", {},
     ["get", "term"], { "text-font": ["literal", ITALIC], "text-color": theme.labelMuted,
                        "font-scale": 0.85 }];
+  return ["case", ["has", "icon"],
+    ["format", ["image", ["get", "icon"]], {}, " ", {}, ...label],
+    ["format", ...label]];
 }
 
 function points(symbols, describe) {
@@ -147,6 +165,21 @@ function hatch(colour) {
     context.stroke();
   }
   return context.getImageData(0, 0, size, size);
+}
+
+// An icon as an image for the map, keeping its shape. `ink` repaints a one-colour mark.
+function drawn(image, ink) {
+  const height = 24; // shown at half this
+  const width = Math.round(height * (image.naturalWidth / image.naturalHeight || 1));
+  const canvas = Object.assign(document.createElement("canvas"), { width, height });
+  const context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0, width, height);
+  if (ink) {
+    context.globalCompositeOperation = "source-in";
+    context.fillStyle = ink;
+    context.fillRect(0, 0, width, height);
+  }
+  return context.getImageData(0, 0, width, height);
 }
 
 // The shape behind a module's name, so that it cannot be taken for an object's. Returns

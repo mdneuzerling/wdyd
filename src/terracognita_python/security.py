@@ -29,26 +29,11 @@ CALLS = {
     ),
 }
 
-# Words that mark a symbol as handling credentials or access.
-ACCESS_WORDS = {
-    "auth", "authenticate", "authentication", "authorise", "authorize", "authorisation",
-    "authorization", "credential", "credentials", "csrf", "jwt", "login", "logout", "oauth",
-    "passwd", "password", "passwords", "permission", "permissions", "secret", "secrets",
-}
-
 _CALL_PATTERNS = [
     (rule, message, re.compile("|".join(re.escape(n).replace(r"\*", ".*") for n in names)))
     for rule, (message, names) in CALLS.items()
 ]
-_WORD = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
 _BUILT_STRINGS = {"binary_operator", "call"}
-
-
-def check_name(name):
-    """Return (rule, message) if a symbol's name suggests access control, else None."""
-    if ACCESS_WORDS & {word.lower() for word in _WORD.findall(name)}:
-        return "access", "Named as handling credentials or access"
-    return None
 
 
 def check_call(call, imported):

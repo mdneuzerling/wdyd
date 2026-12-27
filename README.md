@@ -4,6 +4,9 @@ See a codebase, and changes to it, as a globe. It is for understanding code and 
 changes to it, especially changes made by coding agents. It only displays: it never edits
 the repository or runs its code, and it works offline.
 
+It reads Python and JavaScript (`.js`, `.mjs`, `.cjs`), each as its own set of continents.
+Other files that change are listed beside the globe.
+
 ## Install
 
 Needs Python 3.11 or later and Git. It is developed on macOS; Windows has not been tested yet. From a clone of this repository:
@@ -49,3 +52,12 @@ will not start while another server is running for the same directory.
 
 Background servers keep their records and logs in `~/.local/state/terracognita/`
 (or under `$XDG_STATE_HOME`).
+
+## Icons
+
+The logos are used in their own colours: Python (a trademark of the
+[Python Software Foundation](https://www.python.org/community/logos/)),
+JavaScript ([Christopher Williams](https://github.com/voodootikigod/logo.js), MIT),
+CSS ([CSS-Next](https://github.com/CSS-Next/logo.css), CC0) and
+Markdown ([Dustin Curtis](https://github.com/dcurtis/markdown-mark), CC0).
+The JSON and image icons are our own drawings.

@@ -1,20 +1,23 @@
-"""Request loop. See docs/plugin-schema.md for the protocol."""
+"""The Python plugin. See docs/plugin-schema.md for the protocol."""
 
-import json
-import sys
-import traceback
 import warnings
+from pathlib import Path
+
+from terracognita_plugin import data_uri, serve
 
 from .references import links, references
 from .structure import structure
 
 IGNORE_DIRS = ["__pycache__", "venv", "env", "node_modules", "build", "dist", "site-packages"]
+# The official logo, unaltered. It is a trademark of the Python Software Foundation.
+ICON = data_uri(Path(__file__).with_name("icon.png"))
 
 
 def answer(request):
     match request["op"]:
         case "describe":
-            return {"schema_version": 1, "language": "python", "ignore_dirs": IGNORE_DIRS}
+            return {"schema_version": 1, "language": "python", "label": "Python",
+                    "suffixes": ["py"], "icon": ICON, "ignore_dirs": IGNORE_DIRS}
         case "structure":
             return structure(request["root"], request["files"])
         case "references":
@@ -29,15 +32,7 @@ def answer(request):
 def main():
     # Jedi warns when it declines to load a compiled module, which is what we want of it.
     warnings.filterwarnings("ignore", category=UserWarning, module="jedi")
-    replies, sys.stdout = sys.stdout, sys.stderr  # stray prints must not corrupt replies
-    for line in sys.stdin:
-        try:
-            reply = answer(json.loads(line))
-        except Exception as error:
-            traceback.print_exc()
-            reply = {"error": f"{type(error).__name__}: {error}"}
-        replies.write(json.dumps(reply) + "\n")
-        replies.flush()
+    serve(answer)
 
 
 if __name__ == "__main__":

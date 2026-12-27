@@ -21,8 +21,10 @@ def compare(old, new, old_snapshot, new_snapshot):
     carried = {id for id, s in before.items() if s["file"] in broken and id not in after}
     after |= {id: before[id] for id in carried}
 
-    known = {d["name"] for d in old["dependencies"]}
-    added = [d for d in new["dependencies"] if d["name"] not in known] if before else []
+    # Each language has packages of its own, so the same name in two is two packages.
+    known = {(d.get("language"), d["name"]) for d in old["dependencies"]}
+    added = [d for d in new["dependencies"]
+             if (d.get("language"), d["name"]) not in known] if before else []
     imports_new = {}
     for dependency in added:
         if dependency["symbol"]:

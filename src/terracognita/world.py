@@ -8,14 +8,15 @@ from . import diff, geometry, snapshot, source
 from .layout import layout
 from .references import trace
 
-SENT = ("name", "term", "kind", "parent", "file", "spans", "state", "reasons", "unreadable", "inside")
+SENT = ("name", "term", "kind", "parent", "file", "spans", "state", "reasons", "unreadable", "inside",
+        "language")
 
 
 def tell_apart(sent, symbols):
     """Put the folder in front of a module's name where two modules share a name."""
-    names = Counter(s["name"] for s in sent.values() if s["kind"] == "container")
+    names = Counter((s["language"], s["name"]) for s in sent.values() if s["kind"] == "container")
     for symbol in sent.values():
-        if symbol["kind"] == "container" and names[symbol["name"]] > 1:
+        if symbol["kind"] == "container" and names[symbol["language"], symbol["name"]] > 1:
             if parent := symbols.get(symbol["parent"]):
                 symbol["name"] = f"{parent['name']}.{symbol['name']}"
 
@@ -24,7 +25,8 @@ class World:
     def __init__(self, id, repo, plugin, from_rev=None, to_rev=None):
         self.id, self.repo, self.plugin = id, Path(repo).resolve(), plugin
         self.scratch = tempfile.TemporaryDirectory(prefix="terracognita-")
-        ignore = plugin.request("describe")["ignore_dirs"]
+        described = plugin.request("describe")
+        self.icons, ignore = described["icons"], described["ignore_dirs"]
         self.old, self.new = snapshot.take(
             self.repo, from_rev, to_rev, self.scratch.name, ignore)
         self.graphs = [plugin.request("structure", root=str(s.root), files=s.files)
@@ -61,7 +63,7 @@ class World:
             "id": self.id, "repository": self.repo.name, "from": self.old.label,
             "to": self.new.label, "baseline": self.baseline, "symbols": symbols,
             "removed": self.diff["removed"], "files": self.diff["files"],
-            "cells": self.cells, "borders": self.borders, "outlines": self.outlines,
+            "icons": self.icons, "cells": self.cells, "borders": self.borders, "outlines": self.outlines,
         }
 
     def find_links(self, which, paths):

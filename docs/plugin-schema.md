@@ -3,7 +3,9 @@
 A plugin reports facts about code in one language. The core decides what they mean:
 states, colours and places on the globe never appear in a plugin message.
 
-The core starts the plugin as a subprocess and keeps it running. Each request is one line
+The core starts each plugin as a subprocess and keeps it running. Every plugin is sent
+every file and answers for its own language, so nothing links one language to another.
+Symbol IDs must differ between plugins: the JavaScript plugin ends folder IDs with `/`. Each request is one line
 of JSON on stdin, and each reply is one line of JSON on stdout. Stderr is free for
 logging. A plugin must never write to `root`. The machine-readable schema of the replies
 is [`schema.json`](../src/terracognita/schema.json).
@@ -12,13 +14,15 @@ is [`schema.json`](../src/terracognita/schema.json).
 
 | Request | Reply |
 |---|---|
-| `{"op": "describe"}` | `schema_version`, `language`, `ignore_dirs` |
+| `{"op": "describe"}` | `schema_version`, `language`, `label`, `suffixes`, `icon`, `ignore_dirs` |
 | `{"op": "structure", "root", "files"}` | `files`, `symbols`, `dependencies` |
 | `{"op": "references", "root", "files", "symbols", "gone"}` | `edges`, `unresolved` |
 | `{"op": "links", "root", "files", "paths"}` | `links` |
 
 - `root` is an absolute directory. `files` lists every file in the snapshot, relative to
   `root`, with `/` separators.
+- `label` names the language to the reader, and `icon` is an image, as a `data:` URI,
+  shown beside files that end in one of `suffixes`.
 - `ignore_dirs` names directories to skip when there is no Git to say what is ignored.
 - `references` takes symbol IDs and returns what those symbols refer to **and** what
   refers to them. It is separate because it is slow. `gone` lists the names of removed

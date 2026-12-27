@@ -33,6 +33,9 @@ p { margin: 2px 0; }
 .entry { position: relative; margin: 4px 0; padding-left: 20px; cursor: pointer; overflow-wrap: anywhere; }
 .entry:hover .name, .entry.opens .name { text-decoration: underline; }
 .entry > .badge { position: absolute; left: 0; top: 2px; }
+.icon { height: 11px; margin-left: 5px; vertical-align: -1px; }
+/* A black mark, which would not show on a dark panel. */
+@media (prefers-color-scheme: dark) { .icon.ink { filter: invert(1); } }
 .kind { display: block; font-style: italic; color: var(--panelMuted); }
 .reason { display: block; color: var(--panelMuted); }
 .badge {

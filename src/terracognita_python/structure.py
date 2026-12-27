@@ -1,15 +1,16 @@
 """Turn Python files into symbols, using tree-sitter."""
 
 import functools
-import hashlib
 import re
 import sys
 import tomllib
-from collections import defaultdict
 from pathlib import Path, PurePosixPath
 
 import tree_sitter
 import tree_sitter_python
+
+from terracognita_plugin import (Collector, add_access_findings, container_dirs, descendants,
+                                digest, first_error, make_symbol, own_text, read_source)
 
 from . import security
 
@@ -61,10 +62,6 @@ def structure(root, paths):
 
 # --- Files and directories ---------------------------------------------------------------
 
-def read_source(root, path):
-    # Windows line endings are not a change to the code, so they must not alter the hashes.
-    return (Path(root) / path).read_bytes().replace(b"\r\n", b"\n")
-
 def role(path):
     p = PurePosixPath(path)
     if p.name == "pyproject.toml" or re.fullmatch(r"requirements.*\.txt", p.name):
@@ -75,16 +72,6 @@ def role(path):
             or p.name.startswith("test_") or p.name.endswith("_test.py")):
         return "test"
     return "source"
-
-
-def container_dirs(source_paths):
-    """Directories that hold Python files, or are inside one that does.
-
-    This skips wrappers such as `src/`, so that the packages inside become continents.
-    """
-    direct = {PurePosixPath(p).parent for p in source_paths} - {PurePosixPath(".")}
-    ancestors = {d for p in source_paths for d in PurePosixPath(p).parents}
-    return {str(d) for d in ancestors if d in direct or direct & set(d.parents)}
 
 
 def parent_dir(path, containers):
@@ -133,7 +120,7 @@ def analyse_file(path, source, module_id, test):
     definitions.add_scope(module, tree.root_node)
     symbols = definitions.finish()
     imported = imports(tree.root_node)
-    add_security(symbols, definitions.ranges, tree.root_node, imported)
+    add_security(definitions, tree.root_node, imported)
     packages = {target.partition(".")[0] for target in imported.values()}
     packages -= sys.stdlib_module_names | {""}
     return symbols, tuple(sorted(packages)), None
@@ -145,25 +132,7 @@ def has_code(source):
     return any(node.type != "comment" and not is_docstring(node) for node in body)
 
 
-def make_symbol(id, parent, kind, term, name, file=None, test=False):
-    return {"id": id, "parent": parent, "kind": kind, "term": term, "name": name, "file": file, "spans": [],
-            "test": test, "constant": False,
-            "hashes": {"text": "", "signature": "", "body": ""}, "security": []}
-
-
-class Definitions:
-    """Collects the symbols of one file.
-
-    Definitions that share a name, such as overloads and property setters, become one
-    symbol. That keeps IDs free of counters, which would shift as code is added.
-    """
-
-    def __init__(self, module, path, test):
-        self.module, self.path, self.test = module, path, test
-        self.symbols = {module["id"]: module}
-        self.parts = defaultdict(lambda: {"text": [], "signature": [], "body": []})
-        self.ranges = []  # (start byte, end byte, id)
-
+class Definitions(Collector):
     def add_scope(self, owner, body, signature=()):
         """Add everything defined in a module or class, then the owner's leftover code."""
         inner = []
@@ -224,25 +193,6 @@ class Definitions:
                            normalised(value) if value else ())
         return [statement] if names else []
 
-    def symbol(self, owner, name, kind, term, node):
-        separator = "::" if owner is self.module else "."
-        id = f"{owner['id']}{separator}{name}"
-        if id not in self.symbols:
-            self.symbols[id] = make_symbol(id, owner["id"], kind, term, name, self.path, self.test)
-        self.symbols[id]["spans"].append([node.start_point.row + 1, node.end_point.row + 1])
-        self.ranges.append((node.start_byte, node.end_byte, id))
-        return self.symbols[id]
-
-    def add_parts(self, id, text, signature, body):
-        self.parts[id]["text"].append(text)
-        self.parts[id]["signature"].append("\0".join(signature).encode())
-        self.parts[id]["body"].append("\0".join(body).encode())
-
-    def finish(self):
-        for id, parts in self.parts.items():
-            self.symbols[id]["hashes"] = {k: digest(b"\1".join(v)) for k, v in parts.items()}
-        return list(self.symbols.values())
-
 
 # --- Reading the syntax tree -------------------------------------------------------------
 
@@ -271,14 +221,6 @@ def assigned_names(target):
     if target.type in ("pattern_list", "tuple_pattern", "list_pattern", "list_splat_pattern"):
         return [name for child in target.named_children for name in assigned_names(child)]
     return []  # `a.b = 1` and `a[0] = 1` define nothing new
-
-
-def own_text(body, inner):
-    pieces, position = [], body.start_byte
-    for node in inner:
-        pieces.append(body.text[position - body.start_byte:node.start_byte - body.start_byte])
-        position = node.end_byte
-    return b"".join(pieces) + body.text[position - body.start_byte:]
 
 
 def normalised(node, skip=frozenset()):
@@ -315,23 +257,6 @@ def is_docstring(node):
             and all(c.type != "interpolation" for c in node.named_children[0].children))
 
 
-def first_error(node):
-    """Line of the first syntax error at or below a node that has one."""
-    for child in node.children:
-        if child.is_error or child.is_missing:
-            return child.start_point.row + 1
-        if child.has_error:
-            return first_error(child)
-    return node.start_point.row + 1
-
-
-def descendants(node, kinds):
-    if node.type in kinds:
-        yield node
-    for child in node.named_children:
-        yield from descendants(child, kinds)
-
-
 def imports(root):
     """Map each imported local name to its dotted origin. Relative imports are left out."""
     found = {}
@@ -354,18 +279,11 @@ def imports(root):
     return found
 
 
-def add_security(symbols, ranges, root, imported):
-    by_id = {symbol["id"]: symbol for symbol in symbols}
+def add_security(definitions, root, imported):
     for call in descendants(root, {"call"}):
         for rule, message in security.check_call(call, imported):
-            around = [r for r in ranges if r[0] <= call.start_byte < r[1]]
-            innermost = min(around, key=lambda r: r[1] - r[0])[2] if around else symbols[0]["id"]
-            by_id[innermost]["security"].append(
-                {"rule": rule, "message": message, "line": call.start_point.row + 1})
-    for symbol in symbols[1:]:
-        if finding := security.check_name(symbol["name"]):
-            symbol["security"].append(
-                {"rule": finding[0], "message": finding[1], "line": symbol["spans"][0][0]})
+            definitions.add_finding(call.start_byte, call.start_point.row + 1, rule, message)
+    add_access_findings(definitions.symbols.values())
 
 
 # --- Dependencies ------------------------------------------------------------------------
@@ -391,7 +309,3 @@ def manifest_dependencies(path, source):
 
 def normalise(name):
     return re.sub(r"[-_.]+", "-", name).lower()
-
-
-def digest(data):
-    return hashlib.blake2b(data, digest_size=8).hexdigest()

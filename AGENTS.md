@@ -18,17 +18,21 @@ python3 tests/movement.py              # how far land moves on synthetic trees, 
 ## Layout of the code
 
 - `src/terracognita/` (core): `snapshot` → `diff` → `layout` (with `arrange`, `shapes`) → `geometry` → `world` → `server`. `references` draws dependency lines, `source` makes the code-window diffs.
-- `src/terracognita_python/`: the Python plugin, a subprocess (tree-sitter for structure, Jedi for references). Protocol: `docs/plugin-schema.md` and `schema.json`.
+- `src/terracognita_python/`: the Python plugin (tree-sitter for structure, Jedi for references).
+- `src/terracognita_javascript/`: the JavaScript plugin (tree-sitter and its own import resolver; no type inference).
+- Plugins are subprocesses sharing `src/terracognita_plugin/`. Protocol: `docs/plugin-schema.md` and `schema.json`.
 - `src/terracognita/web/`: plain JS with vendored MapLibre. No Node build step.
 
 ## Rules
 
 - Keep code small and readable; the owner reads it. Add nothing to the UI that wasn't asked for, and they are now trimming it.
 - Lean on libraries for solved problems (e.g. Pygments for highlighting).
+- A new language uses tree-sitter; its own tooling only if the lines are not good enough.
+- No lines between languages.
 - Nothing Python-specific in the core, including test detection and security patterns (`tests/test_boundary.py` enforces this, even in comments).
 - Runs offline: no CDNs, remote fonts or tile servers. Server binds to 127.0.0.1.
 - Never write into the analysed repository or execute its code.
-- All colours come from `web/theme.json`, light and dark.
+- All colours come from `web/theme.json`, light and dark. Logos keep their own.
 - Never rely on colour alone, except the state circles in the side panel. Grey unchanged, orange changed, red urgent (with reasons); blue and purple are reserved for accepted and pending. Selection is teal.
 
 ## How the globe works
@@ -46,3 +50,4 @@ python3 tests/movement.py              # how far land moves on synthetic trees, 
 - Tracing references before layout makes loading slow (about 4s on this repo at first, 1–3s on reload).
 - References carried over between analyses can differ from a fresh one, as Jedi infers through unchanged files.
 - Untested on large repositories.
+- JavaScript calls through objects are mostly missed or guessed. TypeScript and JSX files are not analysed.

@@ -8,7 +8,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from .plugin import Plugin
+from .plugin import Plugins
 from .world import World
 
 WEB = Path(__file__).with_name("web")
@@ -20,9 +20,9 @@ POLICY = ("default-src 'self'; worker-src 'self' blob:; img-src 'self' data: blo
 class Application:
     def __init__(self, repo, from_rev=None, to_rev=None):
         self.arguments = repo, from_rev, to_rev
-        self.plugin = Plugin()
+        self.plugin = Plugins()
         self.world, self.count = None, 0
-        self.lock = threading.Lock()  # one plugin, one analysis at a time
+        self.lock = threading.Lock()  # one set of plugins, one analysis at a time
 
     def analyse(self):
         """Look at the repository afresh."""
@@ -46,7 +46,8 @@ class Application:
 
 class Handler(SimpleHTTPRequestHandler):
     extensions_map = {".html": "text/html; charset=utf-8", ".mjs": "text/javascript",
-                      ".js": "text/javascript", ".css": "text/css", ".json": "application/json"}
+                      ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
+                      ".svg": "image/svg+xml"}
 
     def __init__(self, *args, application, **kwargs):
         self.application = application

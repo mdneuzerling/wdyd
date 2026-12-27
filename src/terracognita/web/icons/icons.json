@@ -1,0 +1,61 @@
+{
+  "css": {
+    "label": "CSS",
+    "icon": "icons/css.svg"
+  },
+  "json": {
+    "label": "JSON",
+    "icon": "icons/json.svg",
+    "ink": true
+  },
+  "md": {
+    "label": "Markdown",
+    "icon": "icons/md.svg",
+    "ink": true
+  },
+  "png": {
+    "label": "Image",
+    "icon": "icons/image.svg",
+    "ink": true
+  },
+  "svg": {
+    "label": "Image",
+    "icon": "icons/image.svg",
+    "ink": true
+  },
+  "jpg": {
+    "label": "Image",
+    "icon": "icons/image.svg",
+    "ink": true
+  },
+  "jpeg": {
+    "label": "Image",
+    "icon": "icons/image.svg",
+    "ink": true
+  },
+  "gif": {
+    "label": "Image",
+    "icon": "icons/image.svg",
+    "ink": true
+  },
+  "webp": {
+    "label": "Image",
+    "icon": "icons/image.svg",
+    "ink": true
+  },
+  "avif": {
+    "label": "Image",
+    "icon": "icons/image.svg",
+    "ink": true
+  },
+  "bmp": {
+    "label": "Image",
+    "icon": "icons/image.svg",
+    "ink": true
+  },
+  "ico": {
+    "label": "Image",
+    "icon": "icons/image.svg",
+    "ink": true
+  }
+}

@@ -1,4 +1,4 @@
-"""Run the language plugin and check what it says."""
+"""Run the language plugins, check what they say, and put their answers together."""
 
 import json
 import subprocess
@@ -8,8 +8,9 @@ from pathlib import Path
 
 import fastjsonschema
 
-# The one place the core names a plugin. -P keeps the current directory off the import path.
-COMMAND = [sys.executable, "-P", "-m", "terracognita_python"]
+# The one place the core names the plugins. -P keeps the current directory off the import path.
+COMMANDS = [[sys.executable, "-P", "-m", f"terracognita_{language}"]
+            for language in ("python", "javascript")]
 
 SCHEMA = json.loads(Path(__file__).with_name("schema.json").read_text())
 VALIDATORS = {
@@ -24,7 +25,7 @@ class PluginError(Exception):
 
 
 class Plugin:
-    def __init__(self, command=COMMAND):
+    def __init__(self, command):
         self.command = command
         self.directory = tempfile.TemporaryDirectory(prefix="terracognita-plugin-")
         self.process = None
@@ -55,6 +56,50 @@ class Plugin:
             self.process.wait()
             self.process.stdout.close()
         self.directory.cleanup()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exception):
+        self.close()
+
+
+class Plugins:
+    """Every plugin, asked as if it were one.
+
+    Each is sent every file and answers for its own language only, so nothing that one
+    finds can refer to what another finds.
+    """
+
+    def __init__(self):
+        self.plugins = [Plugin(command) for command in COMMANDS]
+        self.languages = []
+
+    def request(self, op, **arguments):
+        replies = [plugin.request(op, **arguments) for plugin in self.plugins]
+        if op == "describe":
+            self.languages = [reply["language"] for reply in replies]
+            return {"icons": {suffix: {"label": r["label"], "icon": r["icon"]}
+                              for r in replies for suffix in r["suffixes"]},
+                    "ignore_dirs": sorted({d for r in replies for d in r["ignore_dirs"]})}
+        if op != "structure":
+            return {key: [item for reply in replies for item in reply[key]] for key in replies[0]}
+        if not self.languages:
+            self.request("describe")
+        files, symbols, dependencies = {}, [], []
+        for language, reply in zip(self.languages, replies):
+            symbols += [{**s, "language": language} for s in reply["symbols"]]
+            dependencies += [{**d, "language": language} for d in reply["dependencies"]]
+            for file in reply["files"]:
+                if file["role"] != "unsupported":
+                    files[file["path"]] = file
+                else:
+                    files.setdefault(file["path"], file)
+        return {"files": list(files.values()), "symbols": symbols, "dependencies": dependencies}
+
+    def close(self):
+        for plugin in self.plugins:
+            plugin.close()
 
     def __enter__(self):
         return self

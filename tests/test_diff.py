@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from terracognita.plugin import Plugin
+from terracognita.plugin import Plugins
 from terracognita.world import World
 
 BASE = '''\
@@ -180,7 +180,7 @@ def test_windows_line_endings_are_not_a_change(tmp_path):
     for name, text in files.items():
         (tmp_path / name).write_bytes(text.replace("\n", "\r\n").encode())
 
-    with Plugin() as plugin:
+    with Plugins() as plugin:
         world = World(1, tmp_path, plugin)
         assert [s["reasons"] for s in world.diff["symbols"].values() if s["reasons"]] == []
         assert world.diff["files"] == []

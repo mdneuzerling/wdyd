@@ -3,12 +3,12 @@ import subprocess
 import pytest
 
 from terracognita import diff, snapshot
-from terracognita.plugin import Plugin
+from terracognita.plugin import Plugins
 
 
 @pytest.fixture(scope="session")
 def plugin():
-    with Plugin() as plugin:
+    with Plugins() as plugin:
         yield plugin
 
 

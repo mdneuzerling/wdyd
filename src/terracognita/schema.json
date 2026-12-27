@@ -114,11 +114,14 @@
   "replies": {
     "describe": {
       "type": "object",
-      "required": ["schema_version", "language", "ignore_dirs"],
+      "required": ["schema_version", "language", "label", "suffixes", "icon", "ignore_dirs"],
       "additionalProperties": false,
       "properties": {
         "schema_version": {"const": 1},
         "language": {"type": "string"},
+        "label": {"type": "string"},
+        "suffixes": {"type": "array", "items": {"type": "string"}},
+        "icon": {"type": "string"},
         "ignore_dirs": {"type": "array", "items": {"type": "string"}}
       }
     },
