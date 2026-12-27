@@ -122,6 +122,7 @@
         "label": {"type": "string"},
         "suffixes": {"type": "array", "items": {"type": "string"}},
         "icon": {"type": "string"},
+        "imports": {"type": "boolean"},
         "ignore_dirs": {"type": "array", "items": {"type": "string"}}
       }
     },

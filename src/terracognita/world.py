@@ -27,6 +27,7 @@ class World:
         self.scratch = tempfile.TemporaryDirectory(prefix="terracognita-")
         described = plugin.request("describe")
         self.icons, ignore = described["icons"], described["ignore_dirs"]
+        self.without_imports = set(described["without_imports"])
         self.old, self.new = snapshot.take(
             self.repo, from_rev, to_rev, self.scratch.name, ignore)
         self.graphs = [plugin.request("structure", root=str(s.root), files=s.files)

@@ -92,8 +92,7 @@ export function createMap(container, theme, onPick) {
         properties: {
           name: s.name,
           // Only a module's badge carries the icon for its kind of file.
-          ...(s.place === "continent" && icons[s.file?.split(".").pop()]
-              && { icon: `icon-${s.file.split(".").pop()}` }),
+          ...(s.place === "continent" && icons[kindOf(s.file)] && { icon: `icon-${kindOf(s.file)}` }),
           // What has happened is written out, so that colour is never the only sign.
           term: { red: `${s.term} · urgent`, orange: `${s.term} · changed` }[s.state] ?? s.term,
           place: s.place,
@@ -137,6 +136,9 @@ function named(theme) {
     ["format", ["image", ["get", "icon"]], {}, " ", {}, ...label],
     ["format", ...label]];
 }
+
+// A file's suffix, which says what kind it is.
+const kindOf = (file) => file?.split(".").pop().toLowerCase();
 
 function points(symbols, describe) {
   const features = [];

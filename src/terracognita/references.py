@@ -33,7 +33,10 @@ def trace(world):
 
 
 def between_modules(world, edges):
-    """One line for each pair of containers where one imports from the other."""
+    """One line for each pair of containers where one imports from the other.
+
+    In a language without imports, any reference from one to the other counts.
+    """
     symbols = world.diff["symbols"]
 
     def container(id):
@@ -44,7 +47,8 @@ def between_modules(world, edges):
     found = {}
     for edge in edges:
         a, b = container(edge["source"]), container(edge["target"])
-        if edge["kind"] == "imports" and a in symbols and b in symbols and a != b:
+        if a in symbols and b in symbols and a != b and (
+                edge["kind"] == "imports" or symbols[a]["language"] in world.without_imports):
             found[a, b] = {**edge, "source": a, "target": b}
     return list(found.values())
 

@@ -20,6 +20,7 @@ python3 tests/movement.py              # how far land moves on synthetic trees, 
 - `src/terracognita/` (core): `snapshot` → `diff` → `layout` (with `arrange`, `shapes`) → `geometry` → `world` → `server`. `references` draws dependency lines, `source` makes the code-window diffs.
 - `src/terracognita_python/`: the Python plugin (tree-sitter for structure, Jedi for references).
 - `src/terracognita_javascript/`: the JavaScript plugin (tree-sitter and its own import resolver; no type inference).
+- `src/terracognita_r/`: the R plugin (tree-sitter; a package's `R/` files share names). Containers are files. R is never needed or run.
 - Plugins are subprocesses sharing `src/terracognita_plugin/`. Protocol: `docs/plugin-schema.md` and `schema.json`.
 - `src/terracognita/web/`: plain JS with vendored MapLibre. No Node build step.
 
@@ -51,3 +52,4 @@ python3 tests/movement.py              # how far land moves on synthetic trees, 
 - References carried over between analyses can differ from a fresh one, as Jedi infers through unchanged files.
 - Untested on large repositories.
 - JavaScript calls through objects are mostly missed or guessed. TypeScript and JSX files are not analysed.
+- R lines miss what is decided as it runs; S4 and reference classes are plain variables.

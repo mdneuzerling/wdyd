@@ -10,7 +10,7 @@ import fastjsonschema
 
 # The one place the core names the plugins. -P keeps the current directory off the import path.
 COMMANDS = [[sys.executable, "-P", "-m", f"terracognita_{language}"]
-            for language in ("python", "javascript")]
+            for language in ("python", "javascript", "r")]
 
 SCHEMA = json.loads(Path(__file__).with_name("schema.json").read_text())
 VALIDATORS = {
@@ -81,6 +81,8 @@ class Plugins:
             self.languages = [reply["language"] for reply in replies]
             return {"icons": {suffix: {"label": r["label"], "icon": r["icon"]}
                               for r in replies for suffix in r["suffixes"]},
+                    "without_imports": [r["language"] for r in replies
+                                        if not r.get("imports", True)],
                     "ignore_dirs": sorted({d for r in replies for d in r["ignore_dirs"]})}
         if op != "structure":
             return {key: [item for reply in replies for item in reply[key]] for key in replies[0]}

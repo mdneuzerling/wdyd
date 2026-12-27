@@ -20,6 +20,8 @@ dependencies = [
     "jedi>=0.20",
     # JavaScript plugin
     "tree-sitter-javascript>=0.25",
+    # R plugin. Not on PyPI, so it is built from source: this needs Git and a C compiler.
+    "tree-sitter-r @ git+https://github.com/r-lib/tree-sitter-r@v1.3.0",
 ]
 
 [project.optional-dependencies]
@@ -35,6 +37,7 @@ where = ["src"]
 terracognita = ["schema.json", "web/*", "web/vendor/*", "web/icons/*"]
 terracognita_python = ["icon.png"]
 terracognita_javascript = ["icon.svg"]
+terracognita_r = ["icon.svg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

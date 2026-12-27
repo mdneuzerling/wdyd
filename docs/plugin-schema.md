@@ -5,7 +5,8 @@ states, colours and places on the globe never appear in a plugin message.
 
 The core starts each plugin as a subprocess and keeps it running. Every plugin is sent
 every file and answers for its own language, so nothing links one language to another.
-Symbol IDs must differ between plugins: the JavaScript plugin ends folder IDs with `/`. Each request is one line
+Symbol IDs must differ between plugins: the JavaScript plugin ends folder IDs with `/`,
+and the R plugin with `/:r`. Each request is one line
 of JSON on stdin, and each reply is one line of JSON on stdout. Stderr is free for
 logging. A plugin must never write to `root`. The machine-readable schema of the replies
 is [`schema.json`](../src/terracognita/schema.json).
@@ -23,6 +24,8 @@ is [`schema.json`](../src/terracognita/schema.json).
   `root`, with `/` separators.
 - `label` names the language to the reader, and `icon` is an image, as a `data:` URI,
   shown beside files that end in one of `suffixes`.
+- `imports` is false for a language with no imports between files. Any reference from one
+  file to another then draws a line between the two. It defaults to true.
 - `ignore_dirs` names directories to skip when there is no Git to say what is ignored.
 - `references` takes symbol IDs and returns what those symbols refer to **and** what
   refers to them. It is separate because it is slow. `gone` lists the names of removed
