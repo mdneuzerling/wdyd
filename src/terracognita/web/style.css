@@ -43,6 +43,7 @@ p { margin: 2px 0; }
 }
 .badge.red { background: var(--red); }
 .badge.orange { background: var(--orange); }
+.badge.blue { background: var(--blue); }
 .badge.grey { background: var(--grey); border: 1px solid var(--coast); box-sizing: border-box; }
 .badge.unreadable {
   background: repeating-linear-gradient(45deg, var(--hatch) 0 2px, var(--grey) 2px 5px);
@@ -91,3 +92,43 @@ p { margin: 2px 0; }
 .code-number { color: var(--codeNumber); }
 .code-name { color: var(--codeName); }
 .code-builtin { color: var(--codeBuiltin); }
+
+/* Wherever the reader writes to the agent: below the code, in the panel and in the log. */
+.writing { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
+.writing[hidden], .writing .thread:empty, .writing .quoted:empty, .writing .error:empty { display: none; }
+.writing pre {
+  max-height: 6em; margin: 4px 0; padding: 2px 6px; overflow: auto;
+  font: 11px/1.5 ui-monospace, Menlo, monospace; border-left: 2px solid var(--windowEdge);
+}
+.writing p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.writing .question { font-weight: 600; }
+.writing .answer { margin-bottom: 10px; }
+.writing .error { flex: 1 1 100%; }
+.writing textarea {
+  flex: 1 1 240px; resize: none; field-sizing: content; max-height: 8em; padding: 4px 6px;
+  font: inherit; color: inherit; background: var(--window); border: 1px solid var(--windowEdge);
+  border-radius: 3px;
+}
+.writing button {
+  padding: 4px 10px; font: inherit; color: inherit; cursor: pointer; background: var(--window);
+  border: 1px solid var(--windowEdge); border-radius: 3px;
+}
+#panel .writing { margin: 8px 0; }
+
+.foot {
+  padding: 6px 10px; max-height: 60%; box-sizing: border-box;
+  background: var(--windowTitle); border-top: 1px solid var(--windowEdge);
+}
+.foot .thread { flex: 1 1 100%; max-height: 180px; overflow-y: auto; }
+.foot .quoted { flex: 1 1 100%; display: flex; align-items: start; gap: 6px; }
+.foot .quoted pre { flex: 1; }
+.foot .quoted button { padding: 0 6px; }
+
+#log {
+  position: absolute; right: 12px; bottom: 12px; width: 300px; max-height: 50%; overflow-y: auto;
+  box-sizing: border-box; padding: 0 14px 12px; border-radius: 8px;
+  background: var(--panel); color: var(--panelText); box-shadow: 0 2px 14px rgb(0 0 0 / 25%);
+}
+#log > :not(button) { flex: 1 1 100%; min-width: 0; }
+#log h2 { margin-bottom: 0; }
+#log .name { font-weight: 600; overflow-wrap: anywhere; }

@@ -1,7 +1,9 @@
 // Windows that can be dragged, stacked, resized and closed. Each shows one definition.
+import { element } from "./element.js";
 
-// `follow(id, name)` is called when a linked name in the code is clicked.
-export function createWindows(parent, follow) {
+// `follow(id, name)` is called when a linked name in the code is clicked. `foot(about, source, body)`
+// makes what goes below the code.
+export function createWindows(parent, follow, foot) {
   let opened = 0;
   let front = 10; // above the haze and the panel
 
@@ -10,7 +12,7 @@ export function createWindows(parent, follow) {
   }
 
   return {
-    async open(name, load) {
+    async open(name, load, about) {
       const title = element("span", "title", name);
       const close = element("button", "", "×");
       close.title = "Close";
@@ -29,6 +31,7 @@ export function createWindows(parent, follow) {
         const source = await load();
         title.replaceChildren(`${source.name} `, element("i", "", `${source.term} · ${source.path}`));
         show(body, source, follow);
+        node.append(foot(about, source, body));
       } catch (error) {
         body.replaceChildren(element("p", "", error.message));
       }
@@ -77,13 +80,5 @@ function piece([kind, text, target], follow) {
   node.addEventListener("click", () => {
     if (getSelection().isCollapsed) follow(target, text); // not at the end of selecting text
   });
-  return node;
-}
-
-// Text is only ever added as text, so code cannot become part of the page.
-function element(tag, className, ...children) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  node.append(...children);
   return node;
 }

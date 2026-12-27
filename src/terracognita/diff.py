@@ -8,8 +8,8 @@ from collections import Counter
 
 from . import snapshot
 
-# Blue and purple are reserved for later stages and are never assigned here.
-GREY, ORANGE, RED, BLUE, PURPLE = "grey", "orange", "red", "blue", "purple"
+# The page adds blue, for what the reader has dealt with.
+GREY, ORANGE, RED = "grey", "orange", "red"
 
 
 def analyse(repo, plugin, from_rev, to_rev, scratch):

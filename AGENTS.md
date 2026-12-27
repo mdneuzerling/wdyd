@@ -1,6 +1,6 @@
 # Terra Cognita
 
-A personal tool for understanding a codebase and judging changes to it, especially changes made by coding agents. The code appears as a globe, coloured by what changed. It only displays: no editing, accept/reject or LLMs. Agents can say what is urgent with `--highlights`; asking them questions and sending them changes comes later. Nothing may depend on one agent harness.
+A personal tool for understanding a codebase and judging changes to it, especially changes made by coding agents. The code appears as a globe, coloured by what changed. It never edits code or runs an LLM. An agent says what is urgent with `--highlights`; the reader asks it questions, accepts code and requests changes from the page, and it makes the changes. Nothing may depend on one agent harness: agents use only the command line.
 
 ## Working here
 
@@ -17,12 +17,12 @@ python3 tests/movement.py              # how far land moves on synthetic trees, 
 
 ## Layout of the code
 
-- `src/terracognita/` (core): `snapshot` → `diff` → `layout` (with `arrange`, `shapes`) → `geometry` → `world` → `server`. `references` draws dependency lines, `source` makes the code-window diffs, `highlights` replaces the rules on what is urgent with an agent's choice.
+- `src/terracognita/` (core): `snapshot` → `diff` → `layout` (with `arrange`, `shapes`) → `geometry` → `world` → `server`. `references` draws dependency lines, `source` makes the code-window diffs, `highlights` replaces the rules on what is urgent with an agent's choice, `messages` carries what the reader sends to an agent and its answers back, `review` keeps what is accepted and requested, `store` is the files both use.
 - `src/terracognita_python/`: the Python plugin (tree-sitter for structure, Jedi for references).
 - `src/terracognita_javascript/`: the JavaScript plugin (tree-sitter and its own import resolver; no type inference).
 - `src/terracognita_r/`: the R plugin (tree-sitter; a package's `R/` files share names). Containers are files. R is never needed or run.
 - Plugins are subprocesses sharing `src/terracognita_plugin/`. Protocol: `docs/plugin-schema.md` and `schema.json`.
-- `src/terracognita/web/`: plain JS with vendored MapLibre. No Node build step.
+- `src/terracognita/web/`: plain JS with vendored MapLibre. No Node build step. `agent.js` polls the server for messages and decisions; `questions.js` is the foot of a code window, `log.js` the change log.
 
 ## Rules
 
@@ -34,7 +34,7 @@ python3 tests/movement.py              # how far land moves on synthetic trees, 
 - Runs offline: no CDNs, remote fonts or tile servers. Server binds to 127.0.0.1.
 - Never write into the analysed repository or execute its code.
 - All colours come from `web/theme.json`, light and dark. Logos keep their own.
-- Never rely on colour alone, except the state circles in the side panel. Grey unchanged, orange changed, red urgent (with reasons); blue and purple are reserved for accepted and pending. Selection is teal.
+- Never rely on colour alone, except the state circles in the side panel. Grey unchanged, orange changed, red urgent (with reasons), blue accepted or change requested. Blue is tied to a fingerprint of the code the reader saw: once the code differs, it goes. Selection is teal.
 
 ## How the globe works
 

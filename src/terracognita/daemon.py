@@ -27,7 +27,11 @@ def record_path(repo):
 
 def is_locked(path):
     """Whether a server has this record."""
-    lock = path.with_suffix(".lock")
+    return is_held(path.with_suffix(".lock"))
+
+
+def is_held(lock):
+    """Whether a running process has this lock."""
     if not lock.exists():
         return False
     try:

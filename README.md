@@ -4,6 +4,8 @@ See a codebase, and changes to it, as a globe. It is for understanding code and 
 changes to it, especially changes made by coding agents. It only displays: it never edits
 the repository or runs its code, and it works offline.
 
+![A changed function selected on the globe, with what it refers to listed on the left and its diff open in a window with buttons to ask, request a change or accept](docs/images/screenshot1.webp)
+
 It reads Python, JavaScript (`.js`, `.mjs`, `.cjs`) and R (`.R`), each as its own set of
 continents. Looking at R code does not need R.
 Other files that change are listed beside the globe.
@@ -23,10 +25,13 @@ terracognita .         # ensure a server is running, open a tab, exit
 terracognita serve .   # run the server in the foreground, for debugging
 terracognita status    # list the running servers
 terracognita stop      # stop all running servers
+
+terracognita wait .           # for coding agents: wait for messages, then print them
+terracognita reply . 3 FILE   # for coding agents: answer message 3 with the text in a file
 ```
 
 `.` is the directory to look at; any path will do. If a directory is itself called
-`serve`, `status` or `stop`, write it as `./serve`.
+`serve`, `status`, `stop`, `wait` or `reply`, write it as `./serve`.
 
 Each directory has its own background server, listening on 127.0.0.1 only. Reload the
 page to see the latest changes to the code. Stop the servers after upgrading Terra Cognita,
@@ -81,8 +86,42 @@ terracognita . --highlights /tmp/highlights.json
   a commit. An empty file, `{}`, means that nothing is urgent.
 - If the page is already open, reload it.
 
-This works with any agent that can write a file and run a command. It has been tested only
-with Claude Code, on macOS.
+### Questions
+
+Ask your agent about the code from the bottom of any code window. Enter sends the question,
+and any lines you select are quoted. The answer appears in the same window.
+
+The agent has to be listening. `--highlights` tells it how; otherwise ask it to run
+`terracognita wait .` in the background. Questions asked before then are kept until it does.
+What you ask, and the lines you quote, go to your agent and so to whoever runs its model.
+
+### Reviewing
+
+Accept code as it is, or request a change, from the side bar or a code window. Either turns it
+blue. Accepting a module or class accepts every change inside it.
+
+Requests gather in a log at the bottom right, and nothing is sent until you press Submit. Your
+agent then gets all of them at once, and a list of what you accepted. When it replies, reload
+the page to see the new code.
+
+Blue lasts only while the code stays as it was when you decided, whoever changes it. If the
+agent leaves something as it was, it stays blue with an Undo button, and the reply should say why.
+
+### Calling it automatically
+
+[`terra-cognita-review`](docs/example-skills/terra-cognita-review/SKILL.md) is an example skill
+that teaches an agent all of this, and to open Terra Cognita after any significant change. Copy
+its folder to where your agent looks for skills: `~/.claude/skills/` for Claude Code, or
+`~/.copilot/skills/` for GitHub Copilot CLI.
+
+It is meant to be changed. What counts as significant is set in two places: the `description` at
+the top, which is what the agent reads to decide whether to use the skill, and "When to use it".
+
+### Which agents
+
+This works with any agent that can write a file and run a command, and for questions and reviews, one that
+is woken when a background command finishes. It has been tested only with Claude Code, on
+macOS. GitHub Copilot CLI should work too.
 
 ## Icons
 

@@ -1,5 +1,9 @@
 // Loads the world, and draws the panel beside the globe.
+import { createAgent } from "./agent.js";
+import { element, button } from "./element.js";
+import { createLog } from "./log.js";
 import { createMap } from "./map.js";
+import { createBox, createFoot, verdict } from "./questions.js";
 import { createWindows } from "./windows.js";
 
 const panel = document.querySelector("#panel");
@@ -16,11 +20,15 @@ const applyTheme = () => {
 applyTheme();
 
 let world, map;
-const windows = createWindows(document.body, (id, name) => openSource("id", id, name));
+const agent = createAgent();
+const windows = createWindows(document.body, (id, name) => openSource("id", id, name),
+  (about, { term, path, rows }, code) =>
+    createFoot(agent, about, where(term, path), code, rows, () => changesIn(about)));
 let selected = null;
 let lines = null; // between symbols, once traced
 let moduleLines = []; // between modules, always shown
 let status = "Tracing references…";
+let writing = null; // the change being written in the panel: { id, nodes }
 
 map = createMap("map", theme(), (id) => select(id, false));
 dark.addEventListener("change", () => {
@@ -35,6 +43,15 @@ async function start() {
   Object.assign(icons, world.icons);
   await map.ready;
   await map.setIcons(icons);
+  agent.world = world.id;
+  await agent.refresh();
+  mark();
+  agent.watch(panel, () => { // before any window, as they show what this works out
+    if (!mark()) return;
+    map.draw(world, focus());
+    render();
+  });
+  createLog(agent, document.querySelector("#log"), shortName)();
   // After a reload, go back to what was selected: land may have moved since.
   const [kept, ...around] = recall();
   const found = [kept, ...around].find((id) => world.symbols[id]);
@@ -45,10 +62,11 @@ async function start() {
   try {
     const traced = await get(`/api/references?world=${world.id}`);
     for (const [id, update] of Object.entries(traced.symbols)) {
-      Object.assign(world.symbols[id] ?? {}, update);
+      Object.assign(world.symbols[id] ?? {}, update, { found: undefined });
     }
     world.removed = traced.removed;
     world.files = traced.files;
+    mark();
     lines = traced.lines;
     moduleLines = traced.modules.map((line) => ({ ...line, module: true }));
     status = "";
@@ -173,20 +191,53 @@ function inside(id, ancestor) {
   return id === ancestor;
 }
 
+// Everything that can be accepted or need a change, as [[ID or file, what it is]].
+function items() {
+  return [...Object.entries(world.symbols), ...world.removed.map((s) => [s.id, s]),
+          ...world.files.map((f) => [f.path, f])];
+}
+
+// Turn what the reader has dealt with blue. Returns whether anything changed.
+function mark() {
+  const { marks } = agent.review;
+  let changed = false;
+  for (const [id, item] of items()) {
+    item.found ??= item.state; // as the server sent it
+    const open = marks[id] === "requested" || marks[id] === "sent";
+    const counts = open || (marks[id] && hasChanged(item));
+    const label = !counts ? null : marks[id] === "accepted" ? "accepted" : "change requested";
+    // A mark can change with no change of label, and the buttons depend on it.
+    changed ||= item.seen !== marks[id];
+    Object.assign(item, { state: counts ? "blue" : item.found, mark: label, seen: marks[id] });
+  }
+  return changed;
+}
+
+const hasChanged = (item) => item.found !== "grey" || world.removed.includes(item);
+
+// What has changed at an ID or file, or inside it.
+function changesIn(about) {
+  const all = new Map(items());
+  const within = (id) => {
+    for (let at = id; at !== about; at = all.get(at).parent) {
+      if (!all.has(at) || (all.get(at).kind ?? "container") === "container") return false;
+    }
+    return true;
+  };
+  return [...all].filter(([id, item]) => hasChanged(item) && within(id));
+}
+
+// Tells an agent where something is.
+const where = (term, path) =>
+  `${term} in ${path ?? "no file"}, comparing ${world.from} with ${world.to}`;
+
 // Opens a window on a definition ("id") or a whole file ("file") and what has changed in it.
 function openSource(kind, value, name) {
   windows.open(name,
-    () => get(`/api/source?world=${world.id}&${kind}=${encodeURIComponent(value)}`));
+    () => get(`/api/source?world=${world.id}&${kind}=${encodeURIComponent(value)}`), value);
 }
 
 // --- Panel -------------------------------------------------------------------------------
-
-function element(tag, className, ...children) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  node.append(...children.filter((child) => child !== null && child !== undefined));
-  return node;
-}
 
 // The icon for a file's kind, if there is one. The kind is named when pointed at.
 function icon(file) {
@@ -247,10 +298,12 @@ function render() {
   const counts = [
     ["red", "urgent", count((s) => s.state === "red")],
     ["orange", "changed", count((s) => s.state === "orange")],
+    ["blue", "reviewed", count((s) => s.state === "blue")],
     ["grey", "unchanged", count((s) => s.state === "grey" && !s.unreadable)],
     ["unreadable", "unreadable", count((s) => s.unreadable)],
-  ].filter(([key, , n]) => n || key !== "unreadable");
+  ].filter(([key, , n]) => n || !["unreadable", "blue"].includes(key));
 
+  const focused = document.activeElement; // drawing again must not interrupt writing
   panel.replaceChildren(
     element("h1", "", world.repository),
     element("p", "muted", `${world.from} → ${world.to}`),
@@ -259,6 +312,7 @@ function render() {
     ...(status ? [element("p", "muted", status)] : []),
     ...(selected ? details(selected) : overview(symbols)),
   );
+  if (writing?.nodes.includes(focused)) focused.focus();
 }
 
 function overview(symbols) {
@@ -282,6 +336,26 @@ function overview(symbols) {
   ];
 }
 
+// Accept or ask for a change to what is selected.
+function decisions(id) {
+  const symbol = world.symbols[id];
+  if (writing?.id !== id) writing = null;
+  const start = button("Request change", () => {
+    const stop = () => {
+      writing = null;
+      render();
+    };
+    writing = { id, nodes: [
+      ...createBox(agent, "What should change?", [["Add", "request"]],
+        () => ({ about: id, where: where(symbol.term, symbol.file), quote: "" }), stop),
+      button("Cancel", stop)] };
+    render();
+    writing.nodes[0].focus();
+  });
+  return element("div", "writing", verdict(agent, id, changesIn(id)),
+    ...(writing ? writing.nodes : [start]));
+}
+
 function details(id) {
   const symbol = world.symbols[id];
   const crumbs = [];
@@ -300,9 +374,10 @@ function details(id) {
   return [
     element("h2", "", "Selected", close),
     element("p", "crumbs", ...crumbs),
-    entry(symbol.state, symbol.name, symbol.file, symbol.term, symbol.reasons, () => map.flyTo(symbol),
-      symbol.unreadable),
+    entry(symbol.state, symbol.name, symbol.file, [symbol.term, symbol.mark].filter(Boolean).join(" · "),
+      symbol.reasons, () => map.flyTo(symbol), symbol.unreadable),
     element("p", "muted", ...(symbol.file ? [where, icon(symbol.file)] : ["folder"])),
+    decisions(id),
     ...(lines === null ? [] : [
       ...section("Refers to", own.filter((e) => partOf(e.source, id))
         .map((e) => relationEntry(e, "target"))),

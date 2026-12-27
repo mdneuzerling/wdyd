@@ -6,7 +6,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from . import daemon, highlights
+from . import daemon, highlights, messages
 from .server import Application, make_server
 
 COMMANDS = """\
@@ -14,12 +14,19 @@ other commands:
   terracognita serve PATH  run the server in the foreground, for debugging
   terracognita status      list the running servers
   terracognita stop        stop all running servers
+
+for coding agents:
+  terracognita wait PATH           wait for messages from the page, then print them
+  terracognita reply PATH ID FILE  answer a message with the text in a file
 """
+NAMES = ("serve", "status", "stop", "wait", "reply")
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")  # an agent reads this, whatever the system uses
     arguments = sys.argv[1:]
-    command = arguments[0] if arguments[:1] in (["serve"], ["status"], ["stop"]) else None
+    command = arguments[0] if arguments and arguments[0] in NAMES else None
     if command:
         arguments = arguments[1:]
 
@@ -28,8 +35,12 @@ def main():
         description="See a codebase, and changes to it, as a globe.",
         epilog=None if command else COMMANDS,
         formatter_class=argparse.RawDescriptionHelpFormatter)
-    if command in (None, "serve"):
+    if command not in ("status", "stop"):
         parser.add_argument("repository", type=Path, metavar="PATH")
+    if command == "reply":
+        parser.add_argument("id", type=int, metavar="ID")
+        parser.add_argument("file", type=Path, metavar="FILE")
+    if command in (None, "serve"):
         parser.add_argument("--from", dest="from_rev", metavar="REV",
                             help="compare from this revision (default: HEAD)")
         parser.add_argument("--to", dest="to_rev", metavar="REV",
@@ -51,6 +62,10 @@ def main():
     repo = args.repository.resolve()
     if command == "serve":
         serve(repo, args.from_rev, args.to_rev, args.port)
+    elif command == "wait":
+        wait(repo)
+    elif command == "reply":
+        reply(repo, args.id, args.file)
     else:
         if args.highlights:
             try:
@@ -59,6 +74,9 @@ def main():
                 sys.exit(str(error))
             print(f"Highlighted: {count}")
         open_page(repo, args.from_rev, args.to_rev, args.port, not args.no_open)
+        # It was run by an agent. One with something to answer has been told what to do.
+        if args.highlights and not messages.unanswered(messages.everything(repo)):
+            print(messages.invite(repo))
 
 
 def url(record):
@@ -103,6 +121,31 @@ def serve(repo, from_rev, to_rev, port):
             pass
         finally:
             application.close()
+
+
+def wait(repo):
+    if not daemon.read(daemon.record_path(repo)):
+        others = [record["repo"] for record in daemon.running()]
+        sys.exit(f"Terra Cognita is not running for {repo}."
+                 + (f" It is running for: {', '.join(others)}" if others else ""))
+    try:
+        print(messages.wait(repo))
+    except KeyboardInterrupt:
+        pass
+
+
+def reply(repo, id, file):
+    try:
+        text = file.read_text("utf-8-sig").strip()
+    except (OSError, ValueError) as error:
+        sys.exit(f"Could not read {file}: {error}")
+    if not text:
+        sys.exit(f"{file} is empty, so nothing was sent.")
+    left = messages.answer(repo, id, text)
+    if left is None:
+        sys.exit(f"There is no open message {id} for {repo}. It may have been withdrawn.")
+    print(f"Answered message {id}.")
+    print(f"Still to answer: {', '.join(map(str, left))}" if left else messages.again(repo))
 
 
 def status():

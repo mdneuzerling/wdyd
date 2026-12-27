@@ -5,7 +5,7 @@ const FONT = ["system-ui", "sans-serif"];
 // MapLibre reads the style from the first name. No font is called this, so the text falls
 // through to the system font, slanted.
 const ITALIC = ["any-italic", "system-ui", "sans-serif"];
-const STATES = ["grey", "orange", "red", "blue", "purple"];
+const STATES = ["grey", "orange", "red", "blue"];
 // Zoom at which each kind of place gets its name.
 const TIERS = { continent: 0, country: 1.8, "city-state": 1.8, city: 3 };
 const DETAIL_ZOOM = 4.5;
@@ -94,7 +94,8 @@ export function createMap(container, theme, onPick) {
           // Only a module's badge carries the icon for its kind of file.
           ...(s.place === "continent" && icons[kindOf(s.file)] && { icon: `icon-${kindOf(s.file)}` }),
           // What has happened is written out, so that colour is never the only sign.
-          term: { red: `${s.term} · urgent`, orange: `${s.term} · changed` }[s.state] ?? s.term,
+          term: { red: `${s.term} · urgent`, orange: `${s.term} · changed`,
+                  blue: `${s.term} · ${s.mark}` }[s.state] ?? s.term,
           place: s.place,
           rank: (s.state === "red" ? -1e6 : 0) - s.size, // urgent places are named first
         },

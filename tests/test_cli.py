@@ -65,7 +65,8 @@ def test_highlights(run, tmp_path):
     file.write_text('{"a.py::f": "Look"}')
     result = run("repo", "--no-open", "--highlights", str(file))
     assert "Highlighted: 1" in result.stdout, result.stderr
-    url = result.stdout.split()[-1]
+    assert "terracognita wait" in result.stdout
+    url = result.stdout.split("Terra Cognita: ")[1].split()[0]
     with urllib.request.urlopen(f"{url}api/world") as reply:
         symbol = json.load(reply)["symbols"]["a.py::f"]
     assert symbol["state"] == "red"

@@ -10,7 +10,7 @@ import pytest
 
 WEB = Path(__file__).parent.parent / "src" / "terracognita" / "web"
 THEMES = json.loads((WEB / "theme.json").read_text())
-STATES = ["grey", "orange", "red", "blue", "purple"]
+STATES = ["grey", "orange", "red", "blue"]
 # How colours look with each kind of colour blindness (Machado et al. 2009, full severity).
 VISION = {
     "normal": [[1, 0, 0], [0, 1, 0], [0, 0, 1]],

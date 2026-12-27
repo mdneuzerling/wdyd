@@ -1,5 +1,7 @@
 """One analysis of a repository: what the page is sent."""
 
+import hashlib
+import json
 import tempfile
 from collections import Counter
 from pathlib import Path
@@ -129,6 +131,34 @@ class World:
         if len(rows) > source.LIMIT:
             note = f"Only the first {source.LIMIT:,} of {len(rows):,} lines are shown."
         return {"name": name, "term": term, "path": path, "rows": rows[:source.LIMIT], "note": note}
+
+    def fingerprint(self, id, inside=False):
+        """A summary of this code that differs once the code does. KeyError if there is none.
+
+        A change to something inside it counts only if `inside` is true.
+        """
+        symbols = self.diff["symbols"]
+        if id not in symbols:
+            if any(s["id"] == id for s in self.diff["removed"]):
+                return "removed"
+            return hashlib.sha256(self.files[id][1]).hexdigest()
+        hashes = []
+        for other, symbol in symbols.items():
+            if other == id or inside and self.is_inside(other, id):
+                hashes.append([other, symbol["hashes"]])
+                if symbol["unreadable"]:  # so its own hashes say nothing
+                    data = self.contents[1].get(symbol["file"], b"")
+                    hashes.append(hashlib.sha256(data).hexdigest())
+        return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
+
+    def is_inside(self, id, ancestor):
+        """Whether one symbol holds another. A module does not hold its submodules."""
+        symbols = self.diff["symbols"]
+        while id in symbols and symbols[id]["kind"] != "container":
+            id = symbols[id]["parent"]
+            if id == ancestor:
+                return True
+        return False
 
     def references(self):
         """The lines between symbols, plus states that changed. Traced once."""
