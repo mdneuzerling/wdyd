@@ -149,7 +149,8 @@ def describe(repo, waiting):
     parts.append("--- What to do")
     if not all(map(is_review, waiting)):
         parts.append("For each question: work out the answer. Do not change any code for it: they "
-                     "asked a question, not for a change.")
+                     "asked a question, not for a change. If it reads like a request for one, answer "
+                     "it and suggest that they use Request change.")
     if any(map(is_review, waiting)):
         parts.append(f"""For a review:
 - Make the changes, and check them as you usually would. If you disagree with one or cannot make

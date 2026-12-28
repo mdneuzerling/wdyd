@@ -112,8 +112,9 @@ window at the top right, and a "Plan" button brings it back once closed.
 wdyd . --plan /tmp/plan.json
 ```
 
-Names work as they do for highlights, and may be left out. Clicking one goes to it. A plan changes
-no colours, and lasts as long as highlights do. An empty list, `[]`, removes it.
+Names work as they do for highlights, and may be left out. Clicking one goes to it on the globe,
+and "open code" beside it opens its code. A plan changes no colours, and lasts as long as highlights
+do. An empty list, `[]`, removes it.
 
 Give both together: whenever either option is used, what was set with the other before is dropped.
 

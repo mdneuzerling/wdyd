@@ -4,8 +4,8 @@ import { element, button } from "./element.js";
 
 const WIDTH = 300;
 
-// `linkTo(target)` makes a link to a symbol or file, or null if there is no such thing.
-export function createPlan(windows, parent, world, linkTo) {
+// `refer(target)` shows a symbol or file with its links, or null if there is no such thing.
+export function createPlan(windows, parent, world, refer) {
   if (!world.plan?.length) return;
   // Kept by the browser tab, so that a reload does not reopen a plan that was closed.
   const memory = `closed plan in ${world.repository}`;
@@ -17,7 +17,7 @@ export function createPlan(windows, parent, world, linkTo) {
     sessionStorage.removeItem(memory);
     reopen.remove();
     const steps = world.plan.map(({ text, targets }) => element("li", "",
-      element("p", "", text), ...targets.map(linkTo).filter(Boolean)));
+      element("p", "", text), ...targets.map(refer).filter(Boolean)));
     windows.create("Plan", "plan", element("div", "steps", element("ol", "", ...steps)),
       Math.max(0, innerWidth - WIDTH - 12), 12, () => {
         sessionStorage.setItem(memory, written);

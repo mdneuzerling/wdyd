@@ -55,7 +55,7 @@ async function start() {
     render();
   });
   createLog(agent, document.querySelector("#log"), shortName)();
-  createPlan(windows, document.body, world, planLink);
+  createPlan(windows, document.body, world, planReference);
   // After a reload, go back to what was selected: land may have moved since.
   const [kept, ...around] = recall();
   const found = [kept, ...around].find((id) => world.symbols[id]);
@@ -241,18 +241,26 @@ function openSource(kind, value, name) {
     () => get(`/api/source?world=${world.id}&${kind}=${encodeURIComponent(value)}`), value);
 }
 
-// A name in the plan: goes to what is on the globe, and opens a window on what is not.
-function planLink(target) {
+// A name in the plan, followed by a link to its code. What is on the globe can also be gone to
+// by its name.
+function planReference(target) {
+  const symbol = world.symbols[target];
   const removed = world.removed.find((s) => s.id === target);
-  const [name, follow] =
-    world.symbols[target] ? [shortName(target), () => select(target, true)]
+  const [name, show] =
+    symbol ? [shortName(target), symbol.file && (() => openSource("id", target, symbol.name))]
       : removed ? [target.split("/").pop(), () => openSource("id", target, removed.name)]
         : world.files.some((f) => f.path === target)
           ? [target, () => openSource("file", target, target)] : [];
   if (!name) return null;
-  const link = element("span", "link", name);
-  link.addEventListener("click", follow);
-  return link;
+  return element("span", "reference",
+    symbol ? link(name, () => select(target, true)) : name,
+    ...(show ? [" (", link("open code", show), ")"] : []));
+}
+
+function link(text, follow) {
+  const node = element("span", "link", text);
+  node.addEventListener("click", follow);
+  return node;
 }
 
 // --- Panel -------------------------------------------------------------------------------

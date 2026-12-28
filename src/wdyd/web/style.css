@@ -66,7 +66,7 @@ p { margin: 2px 0; }
 .steps ol { margin: 0; padding-left: 18px; }
 .steps li + li { margin-top: 10px; }
 .steps p { overflow-wrap: anywhere; }
-.steps .link { display: block; }
+.steps .reference { display: block; overflow-wrap: anywhere; }
 #reopen {
   position: absolute; top: 12px; right: 12px; padding: 6px 14px; font: inherit; cursor: pointer;
   color: var(--panelText); background: var(--panel); border: 0; border-radius: 8px;
