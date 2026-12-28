@@ -314,7 +314,7 @@ function render() {
   const symbols = Object.entries(world.symbols);
   const count = (test) => symbols.filter(([, s]) => test(s)).length;
   const counts = [
-    ["red", "urgent", count((s) => s.state === "red")],
+    ["red", "important", count((s) => s.state === "red")],
     ["orange", "changed", count((s) => s.state === "orange")],
     ["blue", "reviewed", count((s) => s.state === "blue")],
     ["grey", "unchanged", count((s) => s.state === "grey" && !s.unreadable)],
@@ -323,7 +323,6 @@ function render() {
 
   const focused = document.activeElement; // drawing again must not interrupt writing
   panel.replaceChildren(
-    element("h1", "", world.repository),
     element("p", "muted", `${world.from} → ${world.to}`),
     element("div", "counts", ...counts.map(([key, label, n]) =>
       element("span", "", badge(key, key === "unreadable"), `${n} ${label}`))),
@@ -335,7 +334,7 @@ function render() {
 
 function overview(symbols) {
   return [
-    ...section("Urgent", symbols.filter(([, s]) => s.state === "red")
+    ...section("Important", symbols.filter(([, s]) => s.state === "red")
       .map(([id, s]) => symbolEntry(id, s.reasons))),
     ...section("Removed", [...world.removed]
       .sort((a, b) => (b.state === "red") - (a.state === "red"))

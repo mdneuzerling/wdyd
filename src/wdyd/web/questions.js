@@ -34,13 +34,13 @@ export function createBox(agent, placeholder, ways, extra, onSent) {
 // Accept, or undo that. `changes` is [[ID, symbol or file]]: what has changed here or inside.
 export function verdict(agent, about, changes) {
   const left = changes.filter(([, item]) => item.state !== "blue");
-  const urgent = left.filter(([, item]) => item.state === "red").length;
+  const important = left.filter(([, item]) => item.state === "red").length;
   const { marks } = agent.review;
   if (left.length) {
     const alone = left.length === 1 && left[0][0] === about;
     const label = alone ? "Accept"
       : `Accept ${left.length === 1 ? "1 change" : `all ${left.length} changes`} inside`
-        + (urgent ? `, ${urgent} urgent` : "");
+        + (important ? `, ${important} important` : "");
     return button(label, () => agent.press("accept", { ids: left.map(([id]) => id) }));
   }
   if (marks[about] === "answered" || changes.some(([id]) => marks[id] === "accepted")) {

@@ -95,7 +95,7 @@ def judge(old, new):
 
 
 def highlight(compared, highlights):
-    """Make what an agent highlighted urgent, and nothing else. All reasons are kept."""
+    """Make what an agent highlighted important, and nothing else. All reasons are kept."""
     for items in (compared["symbols"].items(), ((s["id"], s) for s in compared["removed"]),
                   ((f["path"], f) for f in compared["files"])):
         for id, item in items:

@@ -48,7 +48,7 @@ def main():
         parser.add_argument("--port", type=int, default=0, help="default: any free port")
     if command is None:
         parser.add_argument("--highlights", type=Path, metavar="FILE",
-                            help='what to mark as urgent: a JSON file, outside the repository, '
+                            help='what to mark as important: a JSON file, outside the repository, '
                                  'like {"src/file:name": "why to look at it"}')
         parser.add_argument("--plan", type=Path, metavar="FILE",
                             help='how to go about the change: a JSON file, outside the repository, '

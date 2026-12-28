@@ -94,10 +94,10 @@ export function createMap(container, theme, onPick) {
           // Only a module's badge carries the icon for its kind of file.
           ...(s.place === "continent" && icons[kindOf(s.file)] && { icon: `icon-${kindOf(s.file)}` }),
           // What has happened is written out, so that colour is never the only sign.
-          term: { red: `${s.term} · urgent`, orange: `${s.term} · changed`,
+          term: { red: `${s.term} · important`, orange: `${s.term} · changed`,
                   blue: `${s.term} · ${s.mark}` }[s.state] ?? s.term,
           place: s.place,
-          rank: (s.state === "red" ? -1e6 : 0) - s.size, // urgent places are named first
+          rank: (s.state === "red" ? -1e6 : 0) - s.size, // important places are named first
         },
       })));
     },

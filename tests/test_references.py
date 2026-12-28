@@ -64,7 +64,7 @@ def test_removed_but_still_referenced(trace):
     assert result["symbols"]["shop/cart.py"]["state"] == "red"  # its import is broken too
 
 
-def test_moved_with_imports_updated_is_not_urgent(trace):
+def test_moved_with_imports_updated_is_not_important(trace):
     _, result = trace({
         "shop/prices.py": "def tax(x):\n    return x\n",
         "shop/sums.py": "def total(items):\n    return sum(items)\n",

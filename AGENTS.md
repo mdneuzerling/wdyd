@@ -1,6 +1,6 @@
 # wdyd
 
-A personal tool for understanding a codebase and judging changes to it, especially changes made by coding agents. The code appears as a globe, coloured by what changed. It never edits code or runs an LLM. An agent says what is urgent with `--highlights`; the reader asks it questions, accepts code and requests changes from the page, and it makes the changes. Nothing may depend on one agent harness: agents use only the command line.
+A personal tool for understanding a codebase and judging changes to it, especially changes made by coding agents. The code appears as a globe, coloured by what changed. It never edits code or runs an LLM. An agent says what is important with `--highlights`; the reader asks it questions, accepts code and requests changes from the page, and it makes the changes. Nothing may depend on one agent harness: agents use only the command line.
 
 ## Working here
 
@@ -17,7 +17,7 @@ python3 tests/movement.py              # how far land moves on synthetic trees, 
 
 ## Layout of the code
 
-- `src/wdyd/` (core): `snapshot` → `diff` → `layout` (with `arrange`, `shapes`) → `geometry` → `world` → `server`. `references` draws dependency lines, `source` makes the code-window diffs, `highlights` replaces the rules on what is urgent with an agent's choice, `messages` carries what the reader sends to an agent and its answers back, `review` keeps what is accepted and requested, `store` is the files both use.
+- `src/wdyd/` (core): `snapshot` → `diff` → `layout` (with `arrange`, `shapes`) → `geometry` → `world` → `server`. `references` draws dependency lines, `source` makes the code-window diffs, `highlights` replaces the rules on what is important with an agent's choice, `messages` carries what the reader sends to an agent and its answers back, `review` keeps what is accepted and requested, `store` is the files both use.
 - `src/wdyd_python/`: the Python plugin (tree-sitter for structure, Jedi for references).
 - `src/wdyd_javascript/`: the JavaScript plugin (tree-sitter and its own import resolver; no type inference).
 - `src/wdyd_r/`: the R plugin (tree-sitter; a package's `R/` files share names). Containers are files. R is never needed or run. Optional: it is left out unless the `r` extra is installed (`NEEDS` in the package).
@@ -35,7 +35,7 @@ python3 tests/movement.py              # how far land moves on synthetic trees, 
 - Never write into the analysed repository or execute its code.
 - All colours come from `web/theme.json`, light and dark. Logos keep their own.
 - Accepting is only the reader's own note that something needs no more of their attention. The changes are already in the working tree, and no harness has a notion of accepting them, so it is never sent. All the reader can ask of an agent is more changes, or to put something back.
-- Never rely on colour alone, except the state circles in the side panel. Grey unchanged, orange changed, red urgent (with reasons), blue accepted or change requested. Blue is tied to a fingerprint of the code the reader saw: once the code differs, it goes. Selection is teal.
+- Never rely on colour alone, except the state circles in the side panel. Grey unchanged, orange changed, red important (with reasons), blue accepted or change requested. Blue is tied to a fingerprint of the code the reader saw: once the code differs, it goes. Selection is teal.
 
 ## How the globe works
 

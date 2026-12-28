@@ -56,7 +56,7 @@ By default, the last commit (`HEAD`) is compared with the working tree.
 | `--to REV`   | `wdyd`, `serve` | Compare to this Git revision         |
 | `--port N`   | `wdyd`, `serve` | Port to listen on (default: any free) |
 | `--no-open`  | `wdyd`          | Do not open a browser tab            |
-| `--highlights FILE` | `wdyd`   | Choose what is urgent (see below)    |
+| `--highlights FILE` | `wdyd`   | Choose what is important (see below)    |
 | `--plan FILE` | `wdyd`         | Say how to go about it (see below)   |
 
 For example, `wdyd . --from main` shows what differs from `main`, and
@@ -72,7 +72,7 @@ Background servers keep their records and logs in `~/.local/state/wdyd/`
 
 ### Highlights
 
-wdyd has its own rules for what is urgent, shown in red. A coding agent can say
+wdyd has its own rules for what is important, shown in red. A coding agent can say
 what deserves attention instead, in a JSON file of names and descriptions:
 
 ```json
@@ -93,7 +93,7 @@ wdyd . --highlights /tmp/highlights.json
   on the globe. If any name is wrong, nothing is set and the command says why.
 - Keep the file outside the repository, or it will be listed as a change itself.
 - Highlights last until `--highlights` or `--plan` is next given, or until something else is compared, such as after
-  a commit. An empty file, `{}`, means that nothing is urgent.
+  a commit. An empty file, `{}`, means that nothing is important.
 - If the page is already open, reload it.
 
 ### Plan

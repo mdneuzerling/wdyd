@@ -33,7 +33,7 @@ class World:
         self.old, self.new, self.graphs, self.diff = diff.analyse(
             self.repo, plugin, from_rev, to_rev, self.scratch.name)
         self.compared = [self.old.label, self.new.label]
-        # An agent's highlights replace the rules on what is urgent.
+        # An agent's highlights replace the rules on what is important.
         self.highlights = highlights.load(self.repo, self.old, self.new)
         if self.highlights is not None:
             diff.highlight(self.diff, self.highlights)

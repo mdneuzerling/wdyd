@@ -1,4 +1,4 @@
-"""What an agent says is urgent, in place of the rules."""
+"""What an agent says is important, in place of the rules."""
 
 import contextlib
 import json
@@ -93,7 +93,7 @@ def test_highlights_replace_the_rules_but_keep_their_reasons(changed):
     assert symbols["app/store.py"]["inside"] == {diff.RED: 1, diff.ORANGE: 2}
 
 
-def test_nothing_is_urgent_if_an_agent_says_so(changed):
+def test_nothing_is_important_if_an_agent_says_so(changed):
     save(changed, {})
     assert diff.RED not in look(changed).counts()
 
@@ -133,7 +133,7 @@ def test_they_last_until_something_else_is_compared(changed):
 
 
 def test_removed_code_still_in_use(changed):
-    """References add their reasons, but do not decide what is urgent."""
+    """References add their reasons, but do not decide what is important."""
     changed.commit({"app/user.py": "from app.store import helper\n\n\ndef use():\n    helper()\n"})
     changed.write({"app/store.py": STORE.split("\n\ndef helper")[0] + "\n"})
     save(changed, {"app/store.py::helper": "Gone on purpose"})
@@ -156,7 +156,7 @@ def test_plan(changed):
     assert world.plan == [
         {"text": "Start here.", "targets": ["app/store.py::Store.save", "notes.txt"]},
         {"text": "Done.", "targets": []}]
-    # A plan does not decide what is urgent.
+    # A plan does not decide what is important.
     assert world.highlights is None
     assert world.diff["symbols"]["app/store.py::LIMIT"]["state"] == diff.RED
 
