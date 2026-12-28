@@ -5,8 +5,8 @@ description: Show the user your code changes in wdyd, a local page that draws a 
 
 # Review changes in wdyd
 
-You choose what is red, meaning "look here first". Other changes are orange. From the page, the user
-asks questions and requests changes. They may also mark code as accepted, turning it blue, but that
+You choose what is marked important, shown in red and meaning "look here first". Other changes are
+orange. From the page, the user asks questions and requests changes. They may also mark code as accepted, turning it blue, but that
 is only a note to themselves.
 
 ## When to use it
@@ -37,8 +37,13 @@ Write a JSON file **outside the repository**:
 - Pick two to six things that most need human judgement: the heart of the change, decisions, risks,
   and whatever you are least sure of. Unchanged code counts if the change affects it.
 - Say what to look for and why, not what the code does.
-- Be candid. Your choice replaces the tool's own rules on what is urgent, so include what a careful
+- Be candid. Your choice replaces the tool's own rules on what is important, so include what a careful
   reviewer would want to know, even if it reflects badly on the work.
+- A name is `file::name` or `file::Class.method`, with the file's path from the root of the
+  repository. One colon also works, as does the name alone if nothing else has it. A file alone
+  means the module, or a changed file that is not on the globe. Tests are not on the globe, so name
+  a changed test by its file.
+- An empty object, `{}`, means that nothing is important.
 
 ## 2. Write a plan
 
@@ -72,16 +77,23 @@ From the root of the repository:
 wdyd . --highlights FILE --plan PLAN_FILE
 ```
 
-Add `--from REV`, the commit before the work started, if you have committed it. Add `--no-open` if
-the page is already open, and ask the user to reload it.
+- Always give both. Whenever either is given, what was set with the other before is dropped.
+- If any name in either file is wrong, nothing is set and the command says why, often suggesting
+  what you meant. Fix it and run the command again.
+- The changes compared are those from `HEAD` to the working tree. If you have committed the work,
+  add `--from REV`, the commit before it started. `--to REV` compares to a commit instead.
+- Highlights and the plan last until the comparison changes, such as after a commit. Then run the
+  command again with both.
+- Add `--no-open` if the page is already open, and ask the user to reload it.
 
 Tell the user that the page is open and that they can ask questions and request changes there. Then
 run `wdyd wait .` **as a background command** and end your turn. Do not poll it.
 
 ## 4. Respond
 
-`wait` finishes when there is a message. Read its output and follow the steps it gives, which end
-with waiting again.
+`wait` finishes when there is a message. Read its output and follow the steps it gives: answer each
+message with `wdyd reply . NUMBER FILE`, the file being outside the repository, and then wait again.
+After a requested change, write new highlights and a new plan first.
 
 - Never change code in response to a question. If something is wrong, say so and suggest the fix.
 - If you disagree with a requested change, or cannot make it, say so instead of quietly skipping it.
