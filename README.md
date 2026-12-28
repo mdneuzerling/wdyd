@@ -55,6 +55,7 @@ By default, the last commit (`HEAD`) is compared with the working tree.
 | `--port N`   | `terracognita`, `serve` | Port to listen on (default: any free) |
 | `--no-open`  | `terracognita`          | Do not open a browser tab            |
 | `--highlights FILE` | `terracognita`   | Choose what is urgent (see below)    |
+| `--plan FILE` | `terracognita`         | Say how to go about it (see below)   |
 
 For example, `terracognita . --from main` shows what differs from `main`, and
 `terracognita . --from HEAD~3 --to HEAD` shows the last three commits.
@@ -89,9 +90,30 @@ terracognita . --highlights /tmp/highlights.json
   alone if nothing else has it. A file alone means the module, or a changed file that is not
   on the globe. If any name is wrong, nothing is set and the command says why.
 - Keep the file outside the repository, or it will be listed as a change itself.
-- Highlights last until they are replaced, or until something else is compared, such as after
+- Highlights last until `--highlights` or `--plan` is next given, or until something else is compared, such as after
   a commit. An empty file, `{}`, means that nothing is urgent.
 - If the page is already open, reload it.
+
+### Plan
+
+A coding agent can also say how to go about a change, as a JSON list of steps. It appears in a
+window at the top right, and a "Plan" button brings it back once closed.
+
+```json
+[
+  {"text": "Start here. The rest follows from this.", "names": ["src/shop/cart.py::Cart.total"]},
+  {"text": "I would skip these: callers updated to match.", "names": ["src/shop/api.py::checkout"]}
+]
+```
+
+```
+terracognita . --plan /tmp/plan.json
+```
+
+Names work as they do for highlights, and may be left out. Clicking one goes to it. A plan changes
+no colours, and lasts as long as highlights do. An empty list, `[]`, removes it.
+
+Give both together: whenever either option is used, what was set with the other before is dropped.
 
 ### Questions
 

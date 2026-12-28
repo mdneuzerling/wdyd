@@ -3,6 +3,7 @@ import { createAgent } from "./agent.js";
 import { element, button } from "./element.js";
 import { createLog } from "./log.js";
 import { createMap } from "./map.js";
+import { createPlan } from "./plan.js";
 import { createBox, createFoot, verdict } from "./questions.js";
 import { createWindows } from "./windows.js";
 
@@ -54,6 +55,7 @@ async function start() {
     render();
   });
   createLog(agent, document.querySelector("#log"), shortName)();
+  createPlan(windows, document.body, world, planLink);
   // After a reload, go back to what was selected: land may have moved since.
   const [kept, ...around] = recall();
   const found = [kept, ...around].find((id) => world.symbols[id]);
@@ -237,6 +239,20 @@ const where = (term, path) =>
 function openSource(kind, value, name) {
   windows.open(name,
     () => get(`/api/source?world=${world.id}&${kind}=${encodeURIComponent(value)}`), value);
+}
+
+// A name in the plan: goes to what is on the globe, and opens a window on what is not.
+function planLink(target) {
+  const removed = world.removed.find((s) => s.id === target);
+  const [name, follow] =
+    world.symbols[target] ? [shortName(target), () => select(target, true)]
+      : removed ? [target.split("/").pop(), () => openSource("id", target, removed.name)]
+        : world.files.some((f) => f.path === target)
+          ? [target, () => openSource("file", target, target)] : [];
+  if (!name) return null;
+  const link = element("span", "link", name);
+  link.addEventListener("click", follow);
+  return link;
 }
 
 // --- Panel -------------------------------------------------------------------------------

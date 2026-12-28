@@ -154,8 +154,8 @@ def describe(repo, waiting):
         parts.append(f"""For a review:
 - Make the changes, and check them as you usually would. If you disagree with one or cannot make
   it, leave it and say so in your reply.
-- Write new highlights to a JSON file outside the repository, for what they should look at now, and
-  run: {highlight(repo)}""")
+- Write new highlights and a new plan to JSON files outside the repository, for what they should
+  look at now, and run: {highlight(repo)}""")
     parts.append(f"""Then reply to each message, by its number. Write the reply, as short plain text, to a file outside
 the repository, and run: terracognita reply "{repo}" NUMBER FILE
 For a review, say what you did about each change.
@@ -176,10 +176,10 @@ def quoted(item):
 
 
 def highlight(repo):
-    """The command that sets highlights without changing what is being compared."""
+    """The command that sets highlights and the plan without changing what is being compared."""
     record = daemon.read(daemon.record_path(repo)) or {}
     revisions = "".join(f" --{end}={record[end]}" for end in ("from", "to") if record.get(end))
-    return f'terracognita "{repo}"{revisions} --no-open --highlights FILE'
+    return f'terracognita "{repo}"{revisions} --no-open --highlights FILE --plan PLAN_FILE'
 
 
 def again(repo):

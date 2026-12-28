@@ -50,6 +50,9 @@ def main():
         parser.add_argument("--highlights", type=Path, metavar="FILE",
                             help='what to mark as urgent: a JSON file, outside the repository, '
                                  'like {"src/file:name": "why to look at it"}')
+        parser.add_argument("--plan", type=Path, metavar="FILE",
+                            help='how to go about the change: a JSON file, outside the repository, '
+                                 'like [{"text": "Start here.", "names": ["src/file:name"]}]')
         parser.add_argument("--no-open", action="store_true", help="do not open a browser")
     args = parser.parse_args(arguments)
 
@@ -67,15 +70,20 @@ def main():
     elif command == "reply":
         reply(repo, args.id, args.file)
     else:
-        if args.highlights:
+        told = args.highlights or args.plan
+        if told:
             try:
-                count = highlights.save(repo, args.from_rev, args.to_rev, args.highlights)
+                count, steps = highlights.save(repo, args.from_rev, args.to_rev,
+                                               args.highlights, args.plan)
             except highlights.HighlightError as error:
                 sys.exit(str(error))
-            print(f"Highlighted: {count}")
+            if count is not None:
+                print(f"Highlighted: {count}")
+            if steps is not None:
+                print(f"Steps in the plan: {steps}")
         open_page(repo, args.from_rev, args.to_rev, args.port, not args.no_open)
         # It was run by an agent. One with something to answer has been told what to do.
-        if args.highlights and not messages.unanswered(messages.everything(repo)):
+        if told and not messages.unanswered(messages.everything(repo)):
             print(messages.invite(repo))
 
 

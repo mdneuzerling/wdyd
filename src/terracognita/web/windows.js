@@ -1,4 +1,4 @@
-// Windows that can be dragged, stacked, resized and closed. Each shows one definition.
+// Windows that can be dragged, stacked, resized and closed.
 import { element } from "./element.js";
 
 // `follow(id, name)` is called when a linked name in the code is clicked. `foot(about, source, body)`
@@ -11,22 +11,34 @@ export function createWindows(parent, follow, foot) {
     node.style.zIndex = ++front;
   }
 
+  // An empty window. `onClose` is called once it has been closed.
+  function create(name, className, body, left, top, onClose) {
+    const title = element("span", "title", name);
+    const close = element("button", "", "×");
+    close.title = "Close";
+    const bar = element("div", "titlebar", title, close);
+    const node = element("section", `window ${className}`, bar, body);
+    node.style.left = `${left}px`;
+    node.style.top = `${top}px`;
+    parent.append(node);
+    raise(node);
+    node.addEventListener("pointerdown", () => raise(node));
+    close.addEventListener("click", () => {
+      node.remove();
+      onClose?.();
+    });
+    drag(node, bar);
+    return { node, title };
+  }
+
   return {
+    create,
+    // A window on one definition or file.
     async open(name, load, about) {
-      const title = element("span", "title", name);
-      const close = element("button", "", "×");
-      close.title = "Close";
-      const bar = element("div", "titlebar", title, close);
       const body = element("div", "code", element("p", "", "Loading…"));
-      const node = element("section", "window", bar, body);
       const step = (opened++ % 8) * 28; // so that one does not hide another
-      node.style.left = `${Math.min(330 + step, Math.max(0, innerWidth - 740))}px`;
-      node.style.top = `${40 + step}px`;
-      parent.append(node);
-      raise(node);
-      node.addEventListener("pointerdown", () => raise(node));
-      close.addEventListener("click", () => node.remove());
-      drag(node, bar);
+      const { node, title } = create(name, "source", body,
+        Math.min(330 + step, Math.max(0, innerWidth - 740)), 40 + step);
       try {
         const source = await load();
         title.replaceChildren(`${source.name} `, element("i", "", `${source.term} · ${source.path}`));

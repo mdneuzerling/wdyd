@@ -1,9 +1,10 @@
-"""Highlights: what an agent says is worth looking at, instead of the rules in `diff`.
+"""What an agent tells the reader: its highlights and its plan.
 
-The agent writes a JSON file of names and descriptions. The command line checks it against
-the code, so that the agent hears about any mistake, and keeps the result beside the
-server's record. It applies only to the comparison it was written for: after a commit, say,
-the rules are back.
+Highlights say what is worth looking at, instead of the rules in `diff`, as a JSON file of
+names and descriptions. A plan says how to go about the change, as a JSON list of steps.
+The command line checks both against the code, so that the agent hears about any mistake,
+and keeps the results beside the server's record. They apply only to the comparison they
+were written for: after a commit, say, they are gone.
 """
 
 import difflib
@@ -22,41 +23,83 @@ class HighlightError(Exception):
     """The file cannot be used. The message is for whoever wrote it."""
 
 
-def save(repo, from_rev, to_rev, file):
-    """Check a file of highlights and keep them for the server. Returns how many there are."""
-    wanted = read(file)
+def save(repo, from_rev, to_rev, highlights=None, plan=None):
+    """Check the files given and keep them for the server. Nothing is kept if either is wrong.
+
+    Together they are all the agent now has to say, so one that is not given is dropped.
+
+    Returns how many highlights and steps there are, each None if its file was not given.
+    """
+    wanted = None if highlights is None else read(highlights)
+    steps = None if plan is None else read_plan(plan)
     with tempfile.TemporaryDirectory(prefix="terracognita-") as scratch, Plugins() as plugin:
         try:
             old, new, graphs, compared = diff.analyse(repo, plugin, from_rev, to_rev, scratch)
         except ValueError as error:  # such as an unknown revision
             raise HighlightError(str(error)) from None
-    found = resolve(wanted, graphs, compared)
+    # Resolved together, so that one reply lists every mistake in both files.
+    named = {name: [name] for step in steps or [] for name in step.get("names", [])}
+    named |= wanted or {}
+    resolve(named, graphs, compared)
+    found = None if wanted is None else resolve(wanted, graphs, compared)
+    if steps is not None:
+        steps = [{"text": step["text"],
+                  "targets": [*resolve({name: name for name in step.get("names", [])},
+                                       graphs, compared)]}
+                 for step in steps]
     daemon.STATE.mkdir(parents=True, exist_ok=True)
-    path(repo).write_text(json.dumps({"from": old.label, "to": new.label, "highlights": found}))
-    return len(found)
+    for kind, kept in (("highlights", found), ("plan", steps)):
+        if kept is None:
+            path(repo, kind).unlink(missing_ok=True)
+        else:
+            path(repo, kind).write_text(
+                json.dumps({"from": old.label, "to": new.label, kind: kept}))
+    return tuple(None if kept is None else len(kept) for kept in (found, steps))
 
 
-def load(repo, old, new):
-    """{symbol ID or file: [descriptions]} for this comparison, or None if there are none."""
+def load(repo, old, new, kind="highlights"):
+    """What was kept for this comparison, or None if there is nothing.
+
+    Highlights are {symbol ID or file: [descriptions]}, and a plan is
+    [{"text", "targets": [symbol ID or file]}].
+    """
     try:
-        kept = json.loads(path(repo).read_text())
+        kept = json.loads(path(repo, kind).read_text())
     except FileNotFoundError:
         return None
-    return kept["highlights"] if (kept["from"], kept["to"]) == (old.label, new.label) else None
+    return kept[kind] if (kept["from"], kept["to"]) == (old.label, new.label) else None
 
 
-def path(repo):
-    return daemon.record_path(repo).with_suffix(".highlights")
+def path(repo, kind):
+    return daemon.record_path(repo).with_suffix(f".{kind}")
 
 
 def read(file):
-    try:
-        wanted = json.loads(Path(file).read_text("utf-8-sig"))  # some Windows tools add a mark
-    except (OSError, ValueError) as error:
-        raise HighlightError(f"Could not read {file}: {error}") from None
+    wanted = read_json(file)
     if not isinstance(wanted, dict) or not all(isinstance(text, str) for text in wanted.values()):
         raise HighlightError(f'{file} must hold one JSON object, like {{"name": "description"}}')
     return wanted
+
+
+def read_plan(file):
+    steps = read_json(file)
+    if not isinstance(steps, list) or not all(map(is_step, steps)):
+        raise HighlightError(
+            f'{file} must hold a JSON list of steps, like [{{"text": "...", "names": ["name"]}}]')
+    return steps
+
+
+def is_step(step):
+    return (isinstance(step, dict) and step.keys() <= {"text", "names"}
+            and isinstance(step.get("text"), str) and isinstance(step.get("names", []), list)
+            and all(isinstance(name, str) for name in step.get("names", [])))
+
+
+def read_json(file):
+    try:
+        return json.loads(Path(file).read_text("utf-8-sig"))  # some Windows tools add a mark
+    except (OSError, ValueError) as error:
+        raise HighlightError(f"Could not read {file}: {error}") from None
 
 
 def resolve(wanted, graphs, compared):
@@ -74,7 +117,7 @@ def resolve(wanted, graphs, compared):
             problems.append(f"{name} is not on the globe, or a changed file beside it."
                             + (f" Did you mean: {', '.join(close)}" if close else ""))
     if problems:
-        raise HighlightError("\n".join(["No highlights were set.", *problems]))
+        raise HighlightError("\n".join(["Nothing was set.", *problems]))
     return found
 
 

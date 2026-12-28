@@ -1,6 +1,6 @@
 ---
 name: terra-cognita-review
-description: Show the user your code changes in Terra Cognita, a local page that draws a codebase as a globe, with what matters most highlighted, then handle the questions and change requests they send from it. Use it without being asked once you finish a significant change - one that alters behaviour in several places, changes an interface that other code uses, or touches security, stored data, dependencies or concurrency. Also use it when the user asks to review changes in Terra Cognita. Not for small fixes, formatting, or changes to only documentation or tests.
+description: Show the user your code changes in Terra Cognita, a local page that draws a codebase as a globe, with what matters most highlighted and a plan for reviewing it, then handle the questions and change requests they send from it. Use it without being asked once you finish a significant change - one that alters behaviour in several places, changes an interface that other code uses, or touches security, stored data, dependencies or concurrency. Also use it when the user asks to review changes in Terra Cognita. Not for small fixes, formatting, or changes to only documentation or tests.
 ---
 
 # Review changes in Terra Cognita
@@ -40,12 +40,36 @@ Write a JSON file **outside the repository**:
 - Be candid. Your choice replaces the tool's own rules on what is urgent, so include what a careful
   reviewer would want to know, even if it reflects badly on the work.
 
-## 2. Open the page and listen
+## 2. Write a plan
+
+Highlights say what matters. The plan says how to get through the change, for someone who cannot
+read all of it. Write it as a second JSON file **outside the repository**, a list of steps in order
+of importance:
+
+```json
+[
+  {"text": "Start here. Discounts now apply before tax, and the rest follows from that.",
+   "names": ["src/shop/cart.py::Cart.total"]},
+  {"text": "New class. Check that you are happy for discounts to be their own thing.",
+   "names": ["src/shop/discount.py::Discount"]},
+  {"text": "I would skip these: callers updated to pass a Discount.",
+   "names": ["src/shop/api.py::checkout", "src/shop/admin.py::refund"]}
+]
+```
+
+- About five steps of a sentence or two each, however big the change is. A long plan is one more
+  thing that cannot be kept up with.
+- Put first what they should see if they see nothing else, as they may stop at any step.
+- Say what they can skip, and why. Do not call something minor if you are not sure that it is.
+- Names are written as in highlights, and `names` may be left out. Do not repeat what a highlight
+  already says: a highlight is about that code, and a step is about their route through it.
+
+## 3. Open the page and listen
 
 From the root of the repository:
 
 ```
-terracognita . --highlights FILE
+terracognita . --highlights FILE --plan PLAN_FILE
 ```
 
 Add `--from REV`, the commit before the work started, if you have committed it. Add `--no-open` if
@@ -54,7 +78,7 @@ the page is already open, and ask the user to reload it.
 Tell the user that the page is open and that they can ask questions and request changes there. Then
 run `terracognita wait .` **as a background command** and end your turn. Do not poll it.
 
-## 3. Respond
+## 4. Respond
 
 `wait` finishes when there is a message. Read its output and follow the steps it gives, which end
 with waiting again.

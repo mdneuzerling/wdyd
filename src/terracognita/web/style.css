@@ -53,12 +53,25 @@ p { margin: 2px 0; }
 .close { float: right; cursor: pointer; color: var(--panelMuted); }
 .link { cursor: pointer; text-decoration: underline; overflow-wrap: anywhere; }
 
-/* Code windows: a title bar to drag, a cross to close, a corner to resize. */
+/* Windows: a title bar to drag, a cross to close, a corner to resize. */
 .window {
   position: absolute; display: flex; flex-direction: column; overflow: hidden; resize: both;
-  width: min(720px, 90vw); height: min(520px, 75vh); min-width: 260px; min-height: 90px;
+  min-width: 260px; min-height: 90px;
   background: var(--window); color: var(--panelText); border: 1px solid var(--windowEdge);
   border-radius: 6px; box-shadow: 0 6px 24px rgb(0 0 0 / 35%);
+}
+.window.source { width: min(720px, 90vw); height: min(520px, 75vh); }
+/* Short enough to leave the change log, below it, in view. */
+.window.plan { width: 300px; max-height: calc(50% - 24px); }
+.steps { overflow: auto; padding: 8px 12px 10px; }
+.steps ol { margin: 0; padding-left: 18px; }
+.steps li + li { margin-top: 10px; }
+.steps p { overflow-wrap: anywhere; }
+.steps .link { display: block; }
+#reopen {
+  position: absolute; top: 12px; right: 12px; padding: 6px 14px; font: inherit; cursor: pointer;
+  color: var(--panelText); background: var(--panel); border: 0; border-radius: 8px;
+  box-shadow: 0 2px 14px rgb(0 0 0 / 25%);
 }
 .titlebar {
   display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; cursor: move;

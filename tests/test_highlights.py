@@ -40,9 +40,20 @@ def changed(repo, tmp_path, monkeypatch):
 
 
 def save(repo, wanted, encoding="utf-8", from_rev=None):
-    file = repo.path.parent / "highlights.json"
+    file = write(repo, "highlights.json", wanted, encoding)
+    return highlights.save(repo.path.resolve(), from_rev, None, file)[0]
+
+
+def write(repo, name, wanted, encoding="utf-8"):
+    file = repo.path.parent / name
     file.write_text(wanted if isinstance(wanted, str) else json.dumps(wanted), encoding)
-    return highlights.save(repo.path.resolve(), from_rev, None, file)
+    return file
+
+
+def save_plan(repo, steps, wanted=None):
+    highlighted = None if wanted is None else write(repo, "highlights.json", wanted)
+    return highlights.save(repo.path.resolve(), None, None, highlighted,
+                           write(repo, "plan.json", steps))
 
 
 def look(repo):
@@ -136,3 +147,37 @@ def test_removed_code_still_in_use(changed):
     user = world.diff["symbols"]["app/user.py::use"]
     assert user["state"] == diff.GREY
     assert "Refers to helper, which was removed" in user["reasons"]
+
+
+def test_plan(changed):
+    steps = [{"text": "Start here.", "names": ["Store.save", "notes.txt"]}, {"text": "Done."}]
+    assert save_plan(changed, steps) == (None, 2)
+    world = look(changed)
+    assert world.plan == [
+        {"text": "Start here.", "targets": ["app/store.py::Store.save", "notes.txt"]},
+        {"text": "Done.", "targets": []}]
+    # A plan does not decide what is urgent.
+    assert world.highlights is None
+    assert world.diff["symbols"]["app/store.py::LIMIT"]["state"] == diff.RED
+
+
+@pytest.mark.parametrize("steps, message", [
+    ([{"text": "?", "names": ["nowhere_at_all"]}], "nowhere_at_all is not on the globe"),
+    ({"text": "?"}, "must hold a JSON list of steps"),
+    ([{"text": "?", "name": "helper"}], "must hold a JSON list of steps"),
+    ([{"names": ["helper"]}], "must hold a JSON list of steps"),
+])
+def test_a_wrong_plan_sets_nothing(changed, steps, message):
+    with pytest.raises(highlights.HighlightError, match=message):
+        save_plan(changed, steps, {"helper": "Look"})
+    world = look(changed)
+    assert world.plan is None and world.highlights is None
+
+
+def test_what_is_not_said_again_is_dropped(changed):
+    save_plan(changed, [{"text": "Start here."}], {"helper": "Look"})
+    save(changed, {"helper": "Again"})
+    assert look(changed).plan is None
+    save_plan(changed, [{"text": "Now here."}])
+    world = look(changed)
+    assert world.highlights is None and world.plan

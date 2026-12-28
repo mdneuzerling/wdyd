@@ -37,6 +37,7 @@ class World:
         self.highlights = highlights.load(self.repo, self.old, self.new)
         if self.highlights is not None:
             diff.highlight(self.diff, self.highlights)
+        self.plan = highlights.load(self.repo, self.old, self.new, "plan")
         # Kept now, so that line numbers still fit if the files are edited afterwards.
         self.contents = [{s["file"]: side.read(s["file"])
                           for s in graph["symbols"] if s["file"] in side.files}
@@ -68,7 +69,7 @@ class World:
             "id": self.id, "repository": self.repo.name, "from": self.old.label,
             "to": self.new.label, "baseline": self.baseline, "symbols": symbols,
             "removed": self.diff["removed"], "files": self.diff["files"],
-            "icons": self.icons, "cells": self.cells, "borders": self.borders, "outlines": self.outlines,
+            "plan": self.plan, "icons": self.icons, "cells": self.cells, "borders": self.borders, "outlines": self.outlines,
         }
 
     def find_links(self, which, paths):
