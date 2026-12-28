@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "Terra Cognita plugin replies, version 1",
+  "title": "wdyd plugin replies, version 1",
   "description": "See docs/plugin-schema.md. Each definition under 'replies' is the reply to the request of the same name.",
   "definitions": {
     "nullableString": {"type": ["string", "null"]},

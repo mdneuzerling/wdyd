@@ -11,7 +11,7 @@ from pathlib import Path
 import fastjsonschema
 
 # The one place the core names the plugins. -P keeps the current directory off the import path.
-PACKAGES = ["terracognita_python", "terracognita_javascript", "terracognita_r"]
+PACKAGES = ["wdyd_python", "wdyd_javascript", "wdyd_r"]
 
 SCHEMA = json.loads(Path(__file__).with_name("schema.json").read_text())
 VALIDATORS = {
@@ -35,7 +35,7 @@ def commands():
 class Plugin:
     def __init__(self, command):
         self.command = command
-        self.directory = tempfile.TemporaryDirectory(prefix="terracognita-plugin-")
+        self.directory = tempfile.TemporaryDirectory(prefix="wdyd-plugin-")
         self.process = None
 
     def request(self, op, **arguments):

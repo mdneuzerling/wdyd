@@ -3,7 +3,7 @@
 import warnings
 from pathlib import Path
 
-from terracognita_plugin import data_uri, serve
+from wdyd_plugin import data_uri, serve
 
 from .references import links, references
 from .structure import structure

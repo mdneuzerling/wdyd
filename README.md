@@ -1,4 +1,6 @@
-# Terra Cognita
+# wdyd
+
+What did you do?
 
 See a codebase, and changes to it, as a globe. It is for understanding code and judging
 changes to it, especially changes made by coding agents. It only displays: it never edits
@@ -28,20 +30,20 @@ pip3 install -e '.[r]'
 ## Use
 
 ```
-terracognita .         # ensure a server is running, open a tab, exit
-terracognita serve .   # run the server in the foreground, for debugging
-terracognita status    # list the running servers
-terracognita stop      # stop all running servers
+wdyd .         # ensure a server is running, open a tab, exit
+wdyd serve .   # run the server in the foreground, for debugging
+wdyd status    # list the running servers
+wdyd stop      # stop all running servers
 
-terracognita wait .           # for coding agents: wait for messages, then print them
-terracognita reply . 3 FILE   # for coding agents: answer message 3 with the text in a file
+wdyd wait .           # for coding agents: wait for messages, then print them
+wdyd reply . 3 FILE   # for coding agents: answer message 3 with the text in a file
 ```
 
 `.` is the directory to look at; any path will do. If a directory is itself called
 `serve`, `status`, `stop`, `wait` or `reply`, write it as `./serve`.
 
 Each directory has its own background server, listening on 127.0.0.1 only. Reload the
-page to see the latest changes to the code. Stop the servers after upgrading Terra Cognita,
+page to see the latest changes to the code. Stop the servers after upgrading wdyd,
 so that the next one runs the new version.
 
 ### Options
@@ -50,27 +52,27 @@ By default, the last commit (`HEAD`) is compared with the working tree.
 
 | Option       | Applies to             | Meaning                              |
 |--------------|------------------------|--------------------------------------|
-| `--from REV` | `terracognita`, `serve` | Compare from this Git revision       |
-| `--to REV`   | `terracognita`, `serve` | Compare to this Git revision         |
-| `--port N`   | `terracognita`, `serve` | Port to listen on (default: any free) |
-| `--no-open`  | `terracognita`          | Do not open a browser tab            |
-| `--highlights FILE` | `terracognita`   | Choose what is urgent (see below)    |
-| `--plan FILE` | `terracognita`         | Say how to go about it (see below)   |
+| `--from REV` | `wdyd`, `serve` | Compare from this Git revision       |
+| `--to REV`   | `wdyd`, `serve` | Compare to this Git revision         |
+| `--port N`   | `wdyd`, `serve` | Port to listen on (default: any free) |
+| `--no-open`  | `wdyd`          | Do not open a browser tab            |
+| `--highlights FILE` | `wdyd`   | Choose what is urgent (see below)    |
+| `--plan FILE` | `wdyd`         | Say how to go about it (see below)   |
 
-For example, `terracognita . --from main` shows what differs from `main`, and
-`terracognita . --from HEAD~3 --to HEAD` shows the last three commits.
+For example, `wdyd . --from main` shows what differs from `main`, and
+`wdyd . --from HEAD~3 --to HEAD` shows the last three commits.
 
-Running `terracognita` again with different options restarts that directory's server.
+Running `wdyd` again with different options restarts that directory's server.
 
 `serve` does not open a tab: visit the address it prints, and press Ctrl-C to stop it. It
 will not start while another server is running for the same directory.
 
-Background servers keep their records and logs in `~/.local/state/terracognita/`
+Background servers keep their records and logs in `~/.local/state/wdyd/`
 (or under `$XDG_STATE_HOME`).
 
 ### Highlights
 
-Terra Cognita has its own rules for what is urgent, shown in red. A coding agent can say
+wdyd has its own rules for what is urgent, shown in red. A coding agent can say
 what deserves attention instead, in a JSON file of names and descriptions:
 
 ```json
@@ -81,7 +83,7 @@ what deserves attention instead, in a JSON file of names and descriptions:
 ```
 
 ```
-terracognita . --highlights /tmp/highlights.json
+wdyd . --highlights /tmp/highlights.json
 ```
 
 - What is named turns red, changed or not. Every other change is orange, and what the rules
@@ -107,7 +109,7 @@ window at the top right, and a "Plan" button brings it back once closed.
 ```
 
 ```
-terracognita . --plan /tmp/plan.json
+wdyd . --plan /tmp/plan.json
 ```
 
 Names work as they do for highlights, and may be left out. Clicking one goes to it. A plan changes
@@ -121,7 +123,7 @@ Ask your agent about the code from the bottom of any code window. Enter sends th
 and any lines you select are quoted. The answer appears in the same window.
 
 The agent has to be listening. `--highlights` tells it how; otherwise ask it to run
-`terracognita wait .` in the background. Questions asked before then are kept until it does.
+`wdyd wait .` in the background. Questions asked before then are kept until it does.
 Answers are cleared once you commit.
 What you ask, and the lines you quote, go to your agent and so to whoever runs its model.
 
@@ -140,8 +142,8 @@ agent leaves something as it was, it stays blue with an Undo button, and the rep
 
 ### Calling it automatically
 
-[`terra-cognita-review`](docs/example-skills/terra-cognita-review/SKILL.md) is an example skill
-that teaches an agent all of this, and to open Terra Cognita after any significant change. Copy
+[`wdyd-review`](docs/example-skills/wdyd-review/SKILL.md) is an example skill
+that teaches an agent all of this, and to open wdyd after any significant change. Copy
 its folder to where your agent looks for skills: `~/.claude/skills/` for Claude Code, or
 `~/.copilot/skills/` for GitHub Copilot CLI.
 

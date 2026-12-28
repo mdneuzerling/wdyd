@@ -2,8 +2,8 @@ import subprocess
 
 import pytest
 
-from terracognita import diff, snapshot
-from terracognita.plugin import Plugins
+from wdyd import diff, snapshot
+from wdyd.plugin import Plugins
 
 
 @pytest.fixture(scope="session")

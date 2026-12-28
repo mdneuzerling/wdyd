@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from terracognita import daemon, messages, review
-from terracognita.server import make_server
-from terracognita.world import World
+from wdyd import daemon, messages, review
+from wdyd.server import make_server
+from wdyd.world import World
 from test_messages import send
 
 CODE = """\
@@ -159,7 +159,7 @@ def test_a_commit_clears_a_finished_review(look):
 def test_the_same_revisions_are_compared_afterwards(look):
     with daemon.claim(look.repo):
         daemon.publish(look.repo, **{"from": "main", "to": None})
-        assert f'terracognita "{look.repo}" --from=main --no-open' in messages.highlight(look.repo)
+        assert f'wdyd "{look.repo}" --from=main --no-open' in messages.highlight(look.repo)
 
 
 def test_from_the_page(look):

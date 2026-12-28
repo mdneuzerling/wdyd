@@ -42,7 +42,7 @@ start().catch((error) => panel.replaceChildren(element("p", "error", error.messa
 
 async function start() {
   world = await get("/api/world");
-  document.title = `${world.repository} · Terra Cognita`;
+  document.title = `${world.repository} · wdyd`;
   Object.assign(icons, world.icons);
   await map.ready;
   await map.setIcons(icons);

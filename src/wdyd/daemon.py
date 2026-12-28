@@ -17,7 +17,7 @@ from pathlib import Path
 
 from filelock import FileLock, Timeout
 
-STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "terracognita"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "wdyd"
 WAIT = 10  # seconds to allow a server to start or stop
 
 
@@ -107,7 +107,7 @@ def start(repo, from_rev, to_rev, port):
     STATE.mkdir(parents=True, exist_ok=True)
     path = record_path(repo)
     # -P and cwd keep files in the analysed repository from being imported.
-    command = [sys.executable, "-P", "-m", "terracognita", "serve", str(repo),
+    command = [sys.executable, "-P", "-m", "wdyd", "serve", str(repo),
                f"--port={port}"]
     command += [f"--from={from_rev}"] if from_rev else []
     command += [f"--to={to_rev}"] if to_rev else []

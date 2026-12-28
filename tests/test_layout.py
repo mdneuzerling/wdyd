@@ -11,8 +11,8 @@ import h3
 import pytest
 from movement import codebase
 
-from terracognita.layout import land, layout, neighbours
-from terracognita.geometry import border_level
+from wdyd.layout import land, layout, neighbours
+from wdyd.geometry import border_level
 
 
 @pytest.fixture(scope="module")
@@ -66,7 +66,7 @@ def test_input_order_does_not_matter(tree, result):
 
 
 def test_same_globe_in_another_process(tree, result):
-    script = ("import json, sys; from terracognita.layout import layout; "
+    script = ("import json, sys; from wdyd.layout import layout; "
               "print(json.dumps(layout(json.load(sys.stdin)).capital))")
     for seed in ("1", "2"):
         output = subprocess.run(

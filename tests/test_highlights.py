@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from terracognita import daemon, diff, highlights
-from terracognita.world import World
+from wdyd import daemon, diff, highlights
+from wdyd.world import World
 
 STORE = '''\
 LIMIT = 10

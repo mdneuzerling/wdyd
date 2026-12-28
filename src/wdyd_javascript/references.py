@@ -11,7 +11,7 @@ import posixpath
 from collections import defaultdict, namedtuple
 from pathlib import Path
 
-from terracognita_plugin import descendants
+from wdyd_plugin import descendants
 
 from .structure import (DECLARED_FUNCTIONS, FUNCTIONS, VARIABLES, bound_names, import_names,
                         imported_from, parse, string_value, structure)

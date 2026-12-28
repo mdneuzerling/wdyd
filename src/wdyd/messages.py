@@ -1,9 +1,9 @@
 """Messages between the page and a coding agent.
 
-An agent cannot be interrupted, but it can wait. It runs `terracognita wait` in the
+An agent cannot be interrupted, but it can wait. It runs `wdyd wait` in the
 background, which sits idle until there is a message, prints it and exits. The agent's
 harness sees the command finish and wakes the agent, which sends its answer with
-`terracognita reply`.
+`wdyd reply`.
 
 Messages are kept in a file beside the server's record. Each stays open until it is
 answered, and waiting again repeats whatever is open, so a missed wake-up loses nothing. Once
@@ -120,11 +120,11 @@ def wait(repo):
                 if daemon.is_locked(daemon.record_path(repo)):
                     seen = time.monotonic()
                 elif time.monotonic() - seen > GONE:
-                    return "Terra Cognita was stopped, so there is nothing to wait for."
+                    return "wdyd was stopped, so there is nothing to wait for."
                 time.sleep(POLL)
     except Timeout:
         pass
-    return "Another `terracognita wait` has taken over. Do not wait again in this session."
+    return "Another `wdyd wait` has taken over. Do not wait again in this session."
 
 
 def deliver(repo):
@@ -138,7 +138,7 @@ def deliver(repo):
 
 def describe(repo, waiting):
     """Everything the agent needs to know, as it may have forgotten how this works."""
-    parts = ["A message from the person reviewing this code in Terra Cognita."]
+    parts = ["A message from the person reviewing this code in wdyd."]
     for message in waiting:
         if is_review(message):
             parts += [f"--- Review {message['id']}", message["text"]]
@@ -157,7 +157,7 @@ def describe(repo, waiting):
 - Write new highlights and a new plan to JSON files outside the repository, for what they should
   look at now, and run: {highlight(repo)}""")
     parts.append(f"""Then reply to each message, by its number. Write the reply, as short plain text, to a file outside
-the repository, and run: terracognita reply "{repo}" NUMBER FILE
+the repository, and run: wdyd reply "{repo}" NUMBER FILE
 For a review, say what you did about each change.
 
 {again(repo)}""")
@@ -179,7 +179,7 @@ def highlight(repo):
     """The command that sets highlights and the plan without changing what is being compared."""
     record = daemon.read(daemon.record_path(repo)) or {}
     revisions = "".join(f" --{end}={record[end]}" for end in ("from", "to") if record.get(end))
-    return f'terracognita "{repo}"{revisions} --no-open --highlights FILE --plan PLAN_FILE'
+    return f'wdyd "{repo}"{revisions} --no-open --highlights FILE --plan PLAN_FILE'
 
 
 def again(repo):
@@ -192,4 +192,4 @@ def invite(repo):
 
 
 def command(repo):
-    return f'terracognita wait "{repo}"'
+    return f'wdyd wait "{repo}"'

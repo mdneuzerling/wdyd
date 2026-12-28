@@ -9,7 +9,7 @@ Symbol IDs must differ between plugins: the JavaScript plugin ends folder IDs wi
 and the R plugin with `/:r`. Each request is one line
 of JSON on stdin, and each reply is one line of JSON on stdout. Stderr is free for
 logging. A plugin must never write to `root`. The machine-readable schema of the replies
-is [`schema.json`](../src/terracognita/schema.json).
+is [`schema.json`](../src/wdyd/schema.json).
 
 ## Requests
 

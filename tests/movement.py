@@ -7,7 +7,7 @@ import time
 
 import h3
 
-from terracognita.layout import layout
+from wdyd.layout import layout
 
 WORDS = ("account agent audit batch billing cache client codec config cursor deploy digest "
          "event export feed filter graph index invoice job ledger loader mailer metric "

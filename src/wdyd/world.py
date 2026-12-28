@@ -26,7 +26,7 @@ def tell_apart(sent, symbols):
 class World:
     def __init__(self, id, repo, plugin, from_rev=None, to_rev=None):
         self.id, self.repo, self.plugin = id, Path(repo).resolve(), plugin
-        self.scratch = tempfile.TemporaryDirectory(prefix="terracognita-")
+        self.scratch = tempfile.TemporaryDirectory(prefix="wdyd-")
         described = plugin.request("describe")
         self.icons = described["icons"]
         self.without_imports = set(described["without_imports"])

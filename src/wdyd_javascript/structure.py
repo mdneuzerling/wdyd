@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 import tree_sitter
 import tree_sitter_javascript
 
-from terracognita_plugin import (Collector, add_access_findings, container_dirs, descendants,
+from wdyd_plugin import (Collector, add_access_findings, container_dirs, descendants,
                                  digest, first_error, make_symbol, own_text, read_source)
 
 from . import security

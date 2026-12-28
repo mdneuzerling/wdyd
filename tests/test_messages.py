@@ -11,8 +11,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from terracognita import daemon, messages
-from terracognita.server import make_server
+from wdyd import daemon, messages
+from wdyd.server import make_server
 
 NOW = ["HEAD (1)", "working tree"]
 
@@ -53,7 +53,7 @@ def test_waiting_ends_with_a_question(running):
     messages.ask(running, NOW, "a.py::f", "function in a.py", "   1 + x = 1", "Why not a float?")
     thread.join(10)
     for part in ("Question 1, about a.py::f", "function in a.py", "       1 + x = 1", "Why not a float?",
-                 f'terracognita reply "{running}" NUMBER FILE'):
+                 f'wdyd reply "{running}" NUMBER FILE'):
         assert part in result[0]
     assert not messages.listening(running)
     assert messages.everything(running)[0]["delivered"]
@@ -150,7 +150,7 @@ QUESTION = {"compared": ["HEAD (1)", "working tree"], "about": "a.py::f", "where
 def test_the_page_can_ask(server, repo):
     assert send(server, body=QUESTION)[0] == 200
     status, reply = send(server, "GET")
-    assert json.loads(reply) == {"listening": False, "wait": f'terracognita wait "{repo}"',
+    assert json.loads(reply) == {"listening": False, "wait": f'wdyd wait "{repo}"',
                                  "messages": messages.everything(repo), "review": None}
     assert messages.everything(repo)[0]["text"] == "Why?"
 
@@ -189,7 +189,7 @@ def test_command_line(tmp_path):
     """The whole way round, through a real server."""
     environment = os.environ | {"XDG_STATE_HOME": str(tmp_path / "state"),
                                 "PYTHONIOENCODING": "ascii"}  # as unhelpful as Windows can be
-    command = [sys.executable, "-P", "-m", "terracognita"]
+    command = [sys.executable, "-P", "-m", "wdyd"]
     options = {"env": environment, "cwd": tmp_path, "text": True, "encoding": "utf-8"}
 
     def run(*arguments):

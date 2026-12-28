@@ -3,9 +3,9 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "terracognita"
+name = "wdyd"
 version = "0.1.0"
-description = "See a codebase, and changes to it, as a globe"
+description = "What did you do? See a codebase, and changes to it, as a globe"
 requires-python = ">=3.11"
 dependencies = [
     # core
@@ -28,16 +28,16 @@ dev = ["pytest"]
 r = ["tree-sitter-r @ git+https://github.com/r-lib/tree-sitter-r@v1.3.0"]
 
 [project.scripts]
-terracognita = "terracognita.__main__:main"
+wdyd = "wdyd.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-terracognita = ["schema.json", "web/*", "web/vendor/*", "web/icons/*"]
-terracognita_python = ["icon.png"]
-terracognita_javascript = ["icon.svg"]
-terracognita_r = ["icon.svg"]
+wdyd = ["schema.json", "web/*", "web/vendor/*", "web/icons/*"]
+wdyd_python = ["icon.png"]
+wdyd_javascript = ["icon.svg"]
+wdyd_r = ["icon.svg"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

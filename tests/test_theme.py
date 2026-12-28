@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-WEB = Path(__file__).parent.parent / "src" / "terracognita" / "web"
+WEB = Path(__file__).parent.parent / "src" / "wdyd" / "web"
 THEMES = json.loads((WEB / "theme.json").read_text())
 STATES = ["grey", "orange", "red", "blue"]
 # How colours look with each kind of colour blindness (Machado et al. 2009, full severity).

@@ -1,4 +1,4 @@
-"""The command line. `terracognita PATH` makes sure a server is running and opens the page."""
+"""The command line. `wdyd PATH` makes sure a server is running and opens the page."""
 
 import argparse
 import signal
@@ -11,13 +11,13 @@ from .server import Application, make_server
 
 COMMANDS = """\
 other commands:
-  terracognita serve PATH  run the server in the foreground, for debugging
-  terracognita status      list the running servers
-  terracognita stop        stop all running servers
+  wdyd serve PATH  run the server in the foreground, for debugging
+  wdyd status      list the running servers
+  wdyd stop        stop all running servers
 
 for coding agents:
-  terracognita wait PATH           wait for messages from the page, then print them
-  terracognita reply PATH ID FILE  answer a message with the text in a file
+  wdyd wait PATH           wait for messages from the page, then print them
+  wdyd reply PATH ID FILE  answer a message with the text in a file
 """
 NAMES = ("serve", "status", "stop", "wait", "reply")
 
@@ -31,7 +31,7 @@ def main():
         arguments = arguments[1:]
 
     parser = argparse.ArgumentParser(
-        prog=f"terracognita {command}" if command else "terracognita",
+        prog=f"wdyd {command}" if command else "wdyd",
         description="See a codebase, and changes to it, as a globe.",
         epilog=None if command else COMMANDS,
         formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -106,7 +106,7 @@ def open_page(repo, from_rev, to_rev, port, browser):
     if not record:
         log = daemon.record_path(repo).with_suffix(".log")
         sys.exit(f"The server did not start. See {log}\n{log.read_text()}")
-    print(f"Terra Cognita: {url(record)}")
+    print(f"wdyd: {url(record)}")
     if browser:
         webbrowser.open(url(record))
 
@@ -114,7 +114,7 @@ def open_page(repo, from_rev, to_rev, port, browser):
 def serve(repo, from_rev, to_rev, port):
     lock = daemon.claim(repo)
     if not lock:
-        sys.exit(f"A server is already running for {repo}. Run `terracognita stop` first.")
+        sys.exit(f"A server is already running for {repo}. Run `wdyd stop` first.")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     with lock:
         application = Application(repo, from_rev, to_rev)
@@ -123,7 +123,7 @@ def serve(repo, from_rev, to_rev, port):
             record = {"from": from_rev, "to": to_rev, "port": server.server_address[1]}
             daemon.publish(repo, **record)
             daemon.on_stop(repo, server.shutdown)
-            print(f"Terra Cognita: {url(record)}  (Ctrl-C to stop)", flush=True)
+            print(f"wdyd: {url(record)}  (Ctrl-C to stop)", flush=True)
             server.serve_forever()
         except KeyboardInterrupt:
             pass
@@ -134,7 +134,7 @@ def serve(repo, from_rev, to_rev, port):
 def wait(repo):
     if not daemon.read(daemon.record_path(repo)):
         others = [record["repo"] for record in daemon.running()]
-        sys.exit(f"Terra Cognita is not running for {repo}."
+        sys.exit(f"wdyd is not running for {repo}."
                  + (f" It is running for: {', '.join(others)}" if others else ""))
     try:
         print(messages.wait(repo))

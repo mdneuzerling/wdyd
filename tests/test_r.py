@@ -1,7 +1,7 @@
 import pytest
 
-from terracognita import plugin as plugins
-from terracognita.world import World
+from wdyd import plugin as plugins
+from wdyd.world import World
 
 pytest.importorskip("tree_sitter_r")  # an optional extra
 

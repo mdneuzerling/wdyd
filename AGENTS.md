@@ -1,4 +1,4 @@
-# Terra Cognita
+# wdyd
 
 A personal tool for understanding a codebase and judging changes to it, especially changes made by coding agents. The code appears as a globe, coloured by what changed. It never edits code or runs an LLM. An agent says what is urgent with `--highlights`; the reader asks it questions, accepts code and requests changes from the page, and it makes the changes. Nothing may depend on one agent harness: agents use only the command line.
 
@@ -6,23 +6,23 @@ A personal tool for understanding a codebase and judging changes to it, especial
 
 ```
 pip3 install -e '.[dev,r]'             # system Python; never use a virtual environment
-terracognita . [--from REV] [--to REV] # dogfood on this repo
+wdyd . [--from REV] [--to REV] # dogfood on this repo
 python3 -m pytest -q
 python3 tests/movement.py              # how far land moves on synthetic trees, with no references
 ```
 
-- Python changes need a server restart (`terracognita stop`, or debug with `terracognita serve .`); files in `web/` only need a reload.
+- Python changes need a server restart (`wdyd stop`, or debug with `wdyd serve .`); files in `web/` only need a reload.
 - **No test runs the page's JavaScript.** After editing `web/`, load the page in a real or headless browser and check for console errors.
 - Commit only when asked.
 
 ## Layout of the code
 
-- `src/terracognita/` (core): `snapshot` → `diff` → `layout` (with `arrange`, `shapes`) → `geometry` → `world` → `server`. `references` draws dependency lines, `source` makes the code-window diffs, `highlights` replaces the rules on what is urgent with an agent's choice, `messages` carries what the reader sends to an agent and its answers back, `review` keeps what is accepted and requested, `store` is the files both use.
-- `src/terracognita_python/`: the Python plugin (tree-sitter for structure, Jedi for references).
-- `src/terracognita_javascript/`: the JavaScript plugin (tree-sitter and its own import resolver; no type inference).
-- `src/terracognita_r/`: the R plugin (tree-sitter; a package's `R/` files share names). Containers are files. R is never needed or run. Optional: it is left out unless the `r` extra is installed (`NEEDS` in the package).
-- Plugins are subprocesses sharing `src/terracognita_plugin/`. Protocol: `docs/plugin-schema.md` and `schema.json`.
-- `src/terracognita/web/`: plain JS with vendored MapLibre. No Node build step. `agent.js` polls the server for messages and decisions; `questions.js` is the foot of a code window, `log.js` the change log.
+- `src/wdyd/` (core): `snapshot` → `diff` → `layout` (with `arrange`, `shapes`) → `geometry` → `world` → `server`. `references` draws dependency lines, `source` makes the code-window diffs, `highlights` replaces the rules on what is urgent with an agent's choice, `messages` carries what the reader sends to an agent and its answers back, `review` keeps what is accepted and requested, `store` is the files both use.
+- `src/wdyd_python/`: the Python plugin (tree-sitter for structure, Jedi for references).
+- `src/wdyd_javascript/`: the JavaScript plugin (tree-sitter and its own import resolver; no type inference).
+- `src/wdyd_r/`: the R plugin (tree-sitter; a package's `R/` files share names). Containers are files. R is never needed or run. Optional: it is left out unless the `r` extra is installed (`NEEDS` in the package).
+- Plugins are subprocesses sharing `src/wdyd_plugin/`. Protocol: `docs/plugin-schema.md` and `schema.json`.
+- `src/wdyd/web/`: plain JS with vendored MapLibre. No Node build step. `agent.js` polls the server for messages and decisions; `questions.js` is the foot of a code window, `log.js` the change log.
 
 ## Rules
 

@@ -1,6 +1,6 @@
 import pytest
 
-from terracognita.world import World
+from wdyd.world import World
 
 FILES = {
     "web/prices.js": ("export const LIMIT = 3;\n\nexport function total(items) {\n"

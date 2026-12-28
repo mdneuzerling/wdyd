@@ -2,9 +2,9 @@ import py_compile
 
 import pytest
 
-from terracognita import snapshot
-from terracognita.plugin import Plugins
-from terracognita.world import World
+from wdyd import snapshot
+from wdyd.plugin import Plugins
+from wdyd.world import World
 
 FILES = {
     "shop/__init__.py": "",

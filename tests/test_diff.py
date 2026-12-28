@@ -3,8 +3,8 @@ import subprocess
 
 import pytest
 
-from terracognita.plugin import Plugins
-from terracognita.world import World
+from wdyd.plugin import Plugins
+from wdyd.world import World
 
 BASE = '''\
 import os

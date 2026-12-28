@@ -1,9 +1,9 @@
 ---
-name: terra-cognita-review
-description: Show the user your code changes in Terra Cognita, a local page that draws a codebase as a globe, with what matters most highlighted and a plan for reviewing it, then handle the questions and change requests they send from it. Use it without being asked once you finish a significant change - one that alters behaviour in several places, changes an interface that other code uses, or touches security, stored data, dependencies or concurrency. Also use it when the user asks to review changes in Terra Cognita. Not for small fixes, formatting, or changes to only documentation or tests.
+name: wdyd-review
+description: Show the user your code changes in wdyd, a local page that draws a codebase as a globe, with what matters most highlighted and a plan for reviewing it, then handle the questions and change requests they send from it. Use it without being asked once you finish a significant change - one that alters behaviour in several places, changes an interface that other code uses, or touches security, stored data, dependencies or concurrency. Also use it when the user asks to review changes in wdyd. Not for small fixes, formatting, or changes to only documentation or tests.
 ---
 
-# Review changes in Terra Cognita
+# Review changes in wdyd
 
 You choose what is red, meaning "look here first". Other changes are orange. From the page, the user
 asks questions and requests changes. They may also mark code as accepted, turning it blue, but that
@@ -69,14 +69,14 @@ of importance:
 From the root of the repository:
 
 ```
-terracognita . --highlights FILE --plan PLAN_FILE
+wdyd . --highlights FILE --plan PLAN_FILE
 ```
 
 Add `--from REV`, the commit before the work started, if you have committed it. Add `--no-open` if
 the page is already open, and ask the user to reload it.
 
 Tell the user that the page is open and that they can ask questions and request changes there. Then
-run `terracognita wait .` **as a background command** and end your turn. Do not poll it.
+run `wdyd wait .` **as a background command** and end your turn. Do not poll it.
 
 ## 4. Respond
 
@@ -85,7 +85,7 @@ with waiting again.
 
 - Never change code in response to a question. If something is wrong, say so and suggest the fix.
 - If you disagree with a requested change, or cannot make it, say so instead of quietly skipping it.
-- If the user says that a message is stuck, run `terracognita wait .` again: it repeats what is open.
+- If the user says that a message is stuck, run `wdyd wait .` again: it repeats what is open.
 
-`terracognita --help` lists everything else. Do not run `terracognita stop` unless asked: it stops
+`wdyd --help` lists everything else. Do not run `wdyd stop` unless asked: it stops
 every server.

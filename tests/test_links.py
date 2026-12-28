@@ -1,6 +1,6 @@
 import pytest
 
-from terracognita.world import World
+from wdyd.world import World
 
 FILES = {
     "shop/__init__.py": "",

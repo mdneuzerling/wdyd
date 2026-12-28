@@ -32,7 +32,7 @@ def save(repo, from_rev, to_rev, highlights=None, plan=None):
     """
     wanted = None if highlights is None else read(highlights)
     steps = None if plan is None else read_plan(plan)
-    with tempfile.TemporaryDirectory(prefix="terracognita-") as scratch, Plugins() as plugin:
+    with tempfile.TemporaryDirectory(prefix="wdyd-") as scratch, Plugins() as plugin:
         try:
             old, new, graphs, compared = diff.analyse(repo, plugin, from_rev, to_rev, scratch)
         except ValueError as error:  # such as an unknown revision

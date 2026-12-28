@@ -14,7 +14,7 @@ import posixpath
 from collections import defaultdict, namedtuple
 from pathlib import Path, PurePosixPath
 
-from terracognita_plugin import descendants
+from wdyd_plugin import descendants
 
 from .structure import arguments, assignment, called, parse, structure, unquoted
 

@@ -5,9 +5,9 @@ import urllib.request
 
 import pytest
 
-from terracognita import source
-from terracognita.server import Application, make_server
-from terracognita.world import World
+from wdyd import source
+from wdyd.server import Application, make_server
+from wdyd.world import World
 
 BASE = '''\
 from typing import overload
