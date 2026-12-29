@@ -55,7 +55,7 @@ _Q. Can it support more languages?_\
 A. Yes. Any language with tree-sitter support could be considered. Each language provided as a plugin for the project.
 
 _Q. What should I review and what should I skip?_\
-A. Ultimately, this is up to you and your project. I tend to review API code line-by-line, whereas I'm a little more reckless on front-ends and internal tooling.
+A. Ultimately, this is up to you and your project. I tend to review API code line-by-line, but I'm less fastidious for personal tooling that only I will use.
 
 _Q. How does the coding harness interact with the app?_\
 A. The app can't directly interact with the harness. Instead, the harness runs `wdyd wait` in the background. When you ask a question or submit changes, the app writes a message to a temporary file. `wait` sees the message, prints it with instructions, and exits. The harness sees that the background command has finished, processes the inputs, and replies by passing a text file to `wdyd reply`. Then the `wait` loop repeats.
