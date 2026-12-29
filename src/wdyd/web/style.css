@@ -61,7 +61,9 @@ p { margin: 2px 0; }
 }
 .window.source { width: min(720px, 90vw); height: min(520px, 75vh); }
 /* Short enough to leave the change log, below it, in view. */
-.window.plan { width: 300px; max-height: calc(50% - 24px); }
+.window.plan { width: 300px; }
+/* Only as it opens: resizing gives it a height of its own, which may be any size. */
+.window.plan:not([style*="height"]) { max-height: calc(50% - 24px); }
 .steps { overflow: auto; padding: 8px 12px 10px; }
 .steps ol { margin: 0; padding-left: 18px; }
 .steps li + li { margin-top: 10px; }
