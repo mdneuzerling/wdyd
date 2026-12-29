@@ -121,7 +121,7 @@ const labelled = (id) => !partOf(id, selected) && world.symbols[id].kind !== "co
 
 // What the map shows. A selection hides whatever no reference joins to it: a selected module
 // leaves only related modules; an object leaves only related objects, among the outlines of
-// all the modules.
+// all the modules, and names only the modules that hold it or them.
 function focus() {
   const all = () => true;
   const view = { selected: (id) => selected !== null && partOf(id, selected),
@@ -141,8 +141,8 @@ function focus() {
   // A related class brings its members; a related module brings only code of its own.
   const land = new Set(ids.filter((id) => inside(id, selected) || ends.some((end) =>
     id === end || (world.symbols[end].kind !== "container" && inside(id, end)))));
-  // Keep the names of the classes around what is shown, and of every module.
-  const names = new Set(ids.filter((id) => world.symbols[id].kind === "container"));
+  // Keep the names of the classes and modules around what is shown.
+  const names = new Set();
   for (let id of land) {
     for (; world.symbols[id] && !names.has(id); id = world.symbols[id].parent) names.add(id);
   }
