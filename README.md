@@ -15,11 +15,21 @@ I did not find typical coding harnesses suitable for this. They gave me a list o
 
 You can run the application (without LLM support) directly via CLI if you just want to visualise your code base and see the changes. It has some heuristics for what to tag as important. For proper usage, I recommend adding a skill to your harness that calls the application. An example skill is provided in `docs/example-skills/`. Your agent will provide the necessary highlights and review plan, and all LLM calls (questions and changes) flow back through the existing harness (Claude Code/GitHub Copilot). This application itself does not make any direct API calls to an LLM.
 
+---
+
 ![A changed function selected on the globe, with what it refers to listed on the left and its diff open in a window with buttons to ask, request a change or accept](docs/images/screenshot1.webp)
+_A changed function selected on the globe, with what it refers to listed on the left and its diff open in a window with buttons to ask, request a change or accept_
+
+![Ask questions about a change directly from the app, or propose changes. These actions are routed through the coding harness.](docs/images/question-example.webp)
+_Ask questions about a change directly from the app, or propose changes. These actions are routed through the coding harness._
 
 ![The full globe, showing modules as continents and dependencies as lines.](docs/images/screenshot2.webp)
+_The full globe, showing modules as continents and dependencies as lines._
 
 ![Focusing on a single object, which the agent has marked as important by colouring it red. All non-important changes are marked in yellow.](docs/images/screenshot3.webp)
+_Focusing on a single object, which the agent has marked as important by colouring it red. All non-important changes are marked in yellow._
+
+---
 
 It reads Python, JavaScript (`.js`, `.mjs`, `.cjs`) and, as an optional extra, R (`.R`). Other files (including test files) that change are listed beside the globe. It can't currently capture relationships between objects of different languages.
 
