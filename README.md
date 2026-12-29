@@ -37,6 +37,32 @@ The goal here is _not_ governance. If you or I choose to accept all changes made
 
 We're in the era of personalised software, and this app is written with my workflow in mind. However, if you find this useful or you would like to see changes, please let me know. I can't say that this is definitely the best way to retain some control over your codebase, but I do believe there's a better way than what existing harnesses provide.
 
+### FAQ
+
+_Q. Why not just ask the agent to help you review the code?_\
+A. You can! And if that works for you, then this tool is superfluous. Personally, I don't like that the harness provides a linear stream of text. I don't know what shape a codebase is, but it's typically not linear.
+
+_Q. Could you not just use an IDE to review the changes?_\
+A. You can! And if that works for you, then this tool is superfluous. I wanted to see which objects (functions and variables) changed and how they connect, rather than reviewing file by file.
+
+_Q. Is this vibe-coded?_\
+A. Yes.
+
+_Q. What platforms/harnesses does this work on?_\
+A. I've tested this on Mac with Claude Code, although in theory it should work with Windows, and also with GitHub Copilot CLI.
+
+_Q. Can it support more languages?_\
+A. Yes. Any language with tree-sitter support could be considered. Each language provided as a plugin for the project.
+
+_Q. What should I review and what should I skip?_\
+A. Ultimately, this is up to you and your project. I tend to review API code line-by-line, whereas I'm a little more reckless on front-ends and internal tooling.
+
+_Q. How does the coding harness interact with the app?_\
+A. The app can't directly interact with the harness. Instead, the harness runs `wdyd wait` in the background. When you ask a question or submit changes, the app writes a message to a temporary file. `wait` sees the message, prints it with instructions, and exits. The harness sees that the background command has finished, processes the inputs, and replies by passing a text file to `wdyd reply`. Then the `wait` loop repeats.
+
+_Q. Why visualise code geographically on a globe?_\
+A. For flair.
+
 ---
 
 _The preceding text was hand-written. The remainder of this README.md is AI-generated._
