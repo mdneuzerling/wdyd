@@ -1,6 +1,6 @@
 # wdyd - What Did You Do?
 
-Nobody knows where AI-assisted programming will end up. For now, I'm in the camp of "I want to retain _some_ control over and comprehension of the code for which I am responsible". I don't like the feeling of a code base slipping away from me, but I also know that I'm not going to read every single line. I want that sweet spot between vibe coding and hand writing code.
+Nobody knows where AI-assisted programming will end up. I'm in the camp of "I want to retain _some_ control over and comprehension of the code for which I am responsible". I don't like the feeling of a code base slipping away from me, but I also know that I'm not going to read every single line. I want that sweet spot between vibe coding and hand writing code.
 
 I did not find typical coding harnesses suitable for this. They gave me a list of files that were changed, and that was it. The agent should be helping me review and comprehend. It should give me some hints as to what is most important, and what I can probably skip. I designed `wdyd` to fit into my Claude Code/GitHub Copilot workflow to help me comprehend the changes that the agent was making, and to let me push back if I wanted to.
 
@@ -13,9 +13,7 @@ I did not find typical coding harnesses suitable for this. They gave me a list o
 * allows me to ask questions about a particular change from within the app
 * allows me to request changes from within the app.
 
-All LLM calls (questions and changes) flow back through the existing harness (Claude Code/GitHub Copilot). This application does not make any direct API calls to an LLM.
-
-The goal here is _not_ governance. If you or I choose to accept all changes made by the agent without looking at them, we have that right, and this tool won't try to stop us.
+You can run the application (without LLM support) directly via CLI if you just want to visualise your code base and see the changes. It has some heuristics for what to tag as important. For proper usage, I recommend adding a skill to your harness that calls the application. An example skill is provided in `docs/example-skills/`. Your agent will provide the necessary highlights and review plan, and all LLM calls (questions and changes) flow back through the existing harness (Claude Code/GitHub Copilot). This application itself does not make any direct API calls to an LLM.
 
 ![A changed function selected on the globe, with what it refers to listed on the left and its diff open in a window with buttons to ask, request a change or accept](docs/images/screenshot1.webp)
 
@@ -24,6 +22,8 @@ The goal here is _not_ governance. If you or I choose to accept all changes made
 ![Focusing on a single object, which the agent has marked as important by colouring it red. All non-important changes are marked in yellow.](docs/images/screenshot3.webp)
 
 It reads Python, JavaScript (`.js`, `.mjs`, `.cjs`) and, as an optional extra, R (`.R`). Other files (including test files) that change are listed beside the globe. It can't currently capture relationships between objects of different languages.
+
+The goal here is _not_ governance. If you or I choose to accept all changes made by the agent without looking at them, we have that right, and this tool won't try to stop us.
 
 We're in the era of personalised software, and this app is written with my workflow in mind. However, if you find this useful or you would like to see changes, please let me know. I can't say that this is definitely the best way to retain some control over your codebase, but I do believe there's a better way than what existing harnesses provide.
 
