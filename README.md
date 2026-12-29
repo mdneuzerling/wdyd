@@ -60,6 +60,9 @@ A. Ultimately, this is up to you and your project. I tend to review API code lin
 _Q. How does the coding harness interact with the app?_\
 A. The app can't directly interact with the harness. Instead, the harness runs `wdyd wait` in the background. When you ask a question or submit changes, the app writes a message to a temporary file. `wait` sees the message, prints it with instructions, and exits. The harness sees that the background command has finished, processes the inputs, and replies by passing a text file to `wdyd reply`. Then the `wait` loop repeats.
 
+_Q. What does accepting changes do?_\
+A. Nothing, really. The agent doesn't consider it. Accepting a change turns the object blue, and removes it from the important/changed list in the side bar. This is just so the user can mentally mark it as something that doesn't need to be worried about anymore. The mark will remain until the file object definition changes again.
+
 _Q. Why visualise code geographically on a globe?_\
 A. For flair.
 
