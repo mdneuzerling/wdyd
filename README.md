@@ -1,27 +1,45 @@
-# wdyd
+# wdyd - What Did You Do?
 
-What did you do?
+Nobody knows where AI-assisted programming will end up. For now, I'm in the camp of "I want to retain _some_ control over and comprehension of the code for which I am responsible". I don't like the feeling of a code base slipping away from me, but I also know that I'm not going to read every single line. I want that sweet spot between vibe coding and hand writing code.
 
-See a codebase, and changes to it, as a globe. It is for understanding code and judging
-changes to it, especially changes made by coding agents. It only displays: it never edits
-the repository or runs its code, and it works offline.
+I did not find typical coding harnesses suitable for this. They gave me a list of files that were changed, and that was it. The agent should be helping me review and comprehend. It should give me some hints as to what is most important, and what I can probably skip. I designed `wdyd` to fit into my Claude Code/GitHub Copilot workflow to help me comprehend the changes that the agent was making, and to let me push back if I wanted to.
+
+`wdyd` is a Python package with a CLI that runs an app in your browser. This app:
+
+* visualises the codebase as a geography on a globe
+* allows me to focus on a particular object, and see its dependencies and reverse dependencies, or view its code
+* highlights which objects the agent thinks I should focus on, and tells me why it thinks those are important
+* provides a plan for what I should review and why
+* allows me to ask questions about a particular change from within the app
+* allows me to request changes from within the app.
+
+All LLM calls (questions and changes) flow back through the existing harness (Claude Code/GitHub Copilot). This application does not make any direct API calls to an LLM.
+
+The goal here is _not_ governance. If you or I choose to accept all changes made by the agent without looking at them, we have that right, and this tool won't try to stop us.
 
 ![A changed function selected on the globe, with what it refers to listed on the left and its diff open in a window with buttons to ask, request a change or accept](docs/images/screenshot1.webp)
 
-It reads Python, JavaScript (`.js`, `.mjs`, `.cjs`) and, as an optional extra, R (`.R`), each as
-its own set of continents.
-Other files that change are listed beside the globe.
+![The full globe, showing modules as continents and dependencies as lines.](docs/images/screenshot2.webp)
+
+![Focusing on a single object, which the agent has marked as important by colouring it red. All non-important changes are marked in yellow.](docs/images/screenshot3.webp)
+
+It reads Python, JavaScript (`.js`, `.mjs`, `.cjs`) and, as an optional extra, R (`.R`). Other files (including test files) that change are listed beside the globe. It can't currently capture relationships between objects of different languages.
+
+We're in the era of personalised software, and this app is written with my workflow in mind. However, if you find this useful or you would like to see changes, please let me know. I can't say that this is definitely the best way to retain some control over your codebase, but I do believe there's a better way than what existing harnesses provide.
+
+---
+
+_The preceding text was hand-written. The remainder of this README.md is AI-generated._
 
 ## Install
 
-Needs Python 3.11 or later and Git. It is developed on macOS; Windows has not been tested yet. From a clone of this repository:
+Needs Python 3.11 or later and Git. From a clone of this repository:
 
 ```
 pip3 install -e .
 ```
 
-For R support, use this instead. It builds a parser from GitHub, so it needs a C compiler, but not
-R itself:
+For R support, use this instead. It builds a parser from GitHub, so it needs a C compiler:
 
 ```
 pip3 install -e '.[r]'
@@ -39,123 +57,65 @@ wdyd wait .           # for coding agents: wait for messages, then print them
 wdyd reply . 3 FILE   # for coding agents: answer message 3 with the text in a file
 ```
 
-`.` is the directory to look at; any path will do. If a directory is itself called
-`serve`, `status`, `stop`, `wait` or `reply`, write it as `./serve`.
+`.` is the directory to look at; any path will do.
 
-Each directory has its own background server, listening on 127.0.0.1 only. Reload the
-page to see the latest changes to the code. Stop the servers after upgrading wdyd,
-so that the next one runs the new version.
+Each directory has its own background server, listening on 127.0.0.1 only.
 
 ### Options
 
 By default, the last commit (`HEAD`) is compared with the working tree.
 
-| Option       | Applies to             | Meaning                              |
-|--------------|------------------------|--------------------------------------|
-| `--from REV` | `wdyd`, `serve` | Compare from this Git revision       |
-| `--to REV`   | `wdyd`, `serve` | Compare to this Git revision         |
-| `--port N`   | `wdyd`, `serve` | Port to listen on (default: any free) |
-| `--no-open`  | `wdyd`          | Do not open a browser tab            |
-| `--highlights FILE` | `wdyd`   | Choose what is important (see below)    |
-| `--plan FILE` | `wdyd`         | Say how to go about it (see below)   |
+| Option              | Meaning                               |
+|---------------------|---------------------------------------|
+| `--from REV`        | Compare from this Git revision        |
+| `--to REV`          | Compare to this Git revision          |
+| `--port N`          | Port to listen on (default: any free) |
+| `--no-open`         | Do not open a browser tab             |
+| `--highlights FILE` | Choose what is important              |
+| `--plan FILE`       | Say how to go about the change        |
 
-For example, `wdyd . --from main` shows what differs from `main`, and
-`wdyd . --from HEAD~3 --to HEAD` shows the last three commits.
+`serve` takes only the first three.
 
-Running `wdyd` again with different options restarts that directory's server.
+### Skill
 
-`serve` does not open a tab: visit the address it prints, and press Ctrl-C to stop it. It
-will not start while another server is running for the same directory.
+An example skill is provided in `docs/example-skills/`. This will encourage the agent to run `wdyd` after every significant change. You should modify this skill to use your own criteria for launching the app. Copy its folder to `~/.claude/skills/` for Claude Code, or `~/.copilot/skills/` for
+GitHub Copilot CLI.
 
-Background servers keep their records and logs in `~/.local/state/wdyd/`
-(or under `$XDG_STATE_HOME`).
+### Highlights and plan
 
-### Highlights
-
-wdyd has its own rules for what is important, shown in red. A coding agent can say
-what deserves attention instead, in a JSON file of names and descriptions:
+An agent gives these as JSON files, kept outside the repository. Highlights name what to mark
+important (red), in place of wdyd's own rules. A plan is a list of steps for reviewing the change.
 
 ```json
-{
-  "src/shop/cart.py::Cart.total": "The main change: discounts now apply before tax.",
-  "tests/test_cart.py": "Two tests were rewritten, not just extended."
-}
+{"src/shop/cart.py::Cart.total": "Discounts now apply before tax."}
 ```
-
-```
-wdyd . --highlights /tmp/highlights.json
-```
-
-- What is named turns red, changed or not. Every other change is orange, and what the rules
-  noticed is still written in its details.
-- A name is `file::name` or `file::Class.method`. One colon also works, and so does the name
-  alone if nothing else has it. A file alone means the module, or a changed file that is not
-  on the globe. If any name is wrong, nothing is set and the command says why.
-- Keep the file outside the repository, or it will be listed as a change itself.
-- Highlights last until `--highlights` or `--plan` is next given, or until something else is compared, such as after
-  a commit. An empty file, `{}`, means that nothing is important.
-- If the page is already open, reload it.
-
-### Plan
-
-A coding agent can also say how to go about a change, as a JSON list of steps. It appears in a
-window at the top right, and a "Plan" button brings it back once closed.
 
 ```json
-[
-  {"text": "Start here. The rest follows from this.", "names": ["src/shop/cart.py::Cart.total"]},
-  {"text": "I would skip these: callers updated to match.", "names": ["src/shop/api.py::checkout"]}
-]
+[{"text": "Start here.", "names": ["src/shop/cart.py::Cart.total"]}]
 ```
 
 ```
-wdyd . --plan /tmp/plan.json
+wdyd . --highlights /tmp/highlights.json --plan /tmp/plan.json
 ```
 
-Names work as they do for highlights, and may be left out. Clicking one goes to it on the globe,
-and "open code" beside it opens its code. A plan changes no colours, and lasts as long as highlights
-do. An empty list, `[]`, removes it.
+A name is `file::name`, `file::Class.method` or a file. Both files last until either option is
+next given, or the comparison changes, such as after a commit.
 
-Give both together: whenever either option is used, what was set with the other before is dropped.
+### Questions and changes
 
-### Questions
+Ask about code from the bottom of any code window; selected lines are quoted. You can also
+request changes, which are sent together when you press Submit. Reload the page to see them.
+Your agent has to be listening: ask it to run `wdyd wait .` in the background. What you send goes
+to your agent, and so to whoever runs its model.
 
-Ask your agent about the code from the bottom of any code window. Enter sends the question,
-and any lines you select are quoted. The answer appears in the same window.
-
-The agent has to be listening. `--highlights` tells it how; otherwise ask it to run
-`wdyd wait .` in the background. Questions asked before then are kept until it does.
-Answers are cleared once you commit.
-What you ask, and the lines you quote, go to your agent and so to whoever runs its model.
-
-### Reviewing
-
-Accept code as it is, or request a change, from the side bar or a code window. Either turns it
-blue. Accepting a module or class accepts every change inside it. It is only a note to yourself
-that you are done with something: the changes are already in, and your agent is not told.
-
-Requests gather in a log at the bottom right, and nothing is sent until you press Submit. Your
-agent then gets all of them at once. When it replies, reload
-the page to see the new code.
-
-Blue lasts only while the code stays as it was when you decided, whoever changes it. If the
-agent leaves something as it was, it stays blue with an Undo button, and the reply should say why.
-
-### Calling it automatically
-
-[`wdyd-review`](docs/example-skills/wdyd-review/SKILL.md) is an example skill
-that teaches an agent all of this, and to open wdyd after any significant change. Copy
-its folder to where your agent looks for skills: `~/.claude/skills/` for Claude Code, or
-`~/.copilot/skills/` for GitHub Copilot CLI.
-
-It is meant to be changed. What counts as significant is set in two places: the `description` at
-the top, which is what the agent reads to decide whether to use the skill, and "When to use it".
+Accept marks code as done with. It is only a note to yourself, and like a requested change it turns
+the code blue until the code changes.
 
 ### Which agents
 
-This works with any agent that can write a file and run a command, and for questions and reviews, one that
-is woken when a background command finishes. It has been tested only with Claude Code, on
-macOS. GitHub Copilot CLI should work too.
+Any agent that can write files and run commands, and for questions and changes, one that wakes
+when a background command finishes. Tested only with Claude Code, on macOS; GitHub Copilot CLI
+should work too.
 
 ## Icons
 
